@@ -423,12 +423,14 @@ BETA_FIXED = {"instrument": "backing.mp3", "original": "original.mp3",
 BETA_SUFFIXES = {"instrument": "-instrument.mp3", "original": "-original.mp3",
                  "pitch": "-pitch.json", "lyrics": "-lyrics.lrc"}
 
-def beta_difficulty(pmeta):
-    """Auto-rate a song easy/medium/hard from its vocal melody."""
+def beta_metric(pmeta):
+    """A single continuous 'hardness' number for a song's vocal melody.
+    Songs are ranked against EACH OTHER (terciles) rather than against fixed
+    thresholds, so the catalog always spreads across easy/medium/hard."""
     import math
     notes = pmeta.get("notes") if isinstance(pmeta, dict) else (pmeta if isinstance(pmeta, list) else None)
     if not notes:
-        return "medium"
+        return None
     ms, durs, t0, t1 = [], [], None, None
     for n in notes:
         if not isinstance(n, dict):
@@ -450,18 +452,13 @@ def beta_difficulty(pmeta):
             t0 = t if t0 is None else min(t0, t)
             t1 = (t + du) if t1 is None else max(t1, t + du)
     if not ms:
-        return "medium"
+        return None
     rng = max(ms) - min(ms)                                   # vocal range, semitones
     span = (t1 - t0) if (t0 is not None and t1 and t1 > t0) else max(1, len(ms))
     nps = len(ms) / span                                     # notes per second
     avg = (sum(durs) / len(durs)) if durs else 0.5           # avg note length
     hi = max(ms)                                             # highest note
-    score = 0
-    score += 2 if rng > 13 else 1 if rng > 7 else 0
-    score += 2 if nps > 2.3 else 1 if nps > 1.3 else 0
-    score += 1 if avg < 0.45 else 0
-    score += 1 if hi > 71 else 0                             # above B4 = harder to hit
-    return "hard" if score >= 4 else "medium" if score >= 2 else "easy"
+    return rng * 1.0 + nps * 3.0 + max(0, hi - 69) * 0.6 + max(0, 0.6 - avg) * 4.0
 
 def beta_scan_songs():
     base = os.path.join(BETA_DIR, "songs")
@@ -515,16 +512,28 @@ def beta_scan_songs():
                     difficulty = v
         except Exception:
             pass
-        if not difficulty:
-            difficulty = beta_difficulty(pmeta)
+        metric = beta_metric(pmeta)   # tier assigned after the loop, by rank
         # cover: any image in the folder (prefer one literally named cover.*)
         imgs = [f for f in files if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp", ".gif"))]
         cover_file = next((f for f in imgs if os.path.splitext(f)[0].lower() == "cover"),
                           imgs[0] if imgs else None)
         cover = ("/" + "/".join(quote(x) for x in (BETA_DIR, "songs", slug, cover_file))) if cover_file else None
-        out.append({"id": slug, "title": title, "cover": cover, "difficulty": difficulty,
+        out.append({"id": slug, "title": title, "cover": cover,
+                    "difficulty": difficulty, "_m": metric,
                     "instrument": found["instrument"], "original": found["original"],
                     "pitch": found["pitch"], "lyrics": found["lyrics"]})
+    # assign easy/medium/hard by RELATIVE rank (terciles) for songs without an override
+    auto = [o for o in out if not o.get("difficulty")]
+    scored = sorted((o for o in auto if o.get("_m") is not None), key=lambda o: o["_m"])
+    n = len(scored)
+    for i, o in enumerate(scored):
+        frac = (i / n) if n > 1 else 0.0
+        o["difficulty"] = "easy" if frac < 1/3 else "medium" if frac < 2/3 else "hard"
+    for o in auto:
+        if not o.get("difficulty"):
+            o["difficulty"] = "medium"          # songs with no usable notes
+    for o in out:
+        o.pop("_m", None)
     return out
 
 

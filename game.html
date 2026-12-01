@@ -75,10 +75,11 @@
   .song{position:relative;height:200px;border:1px solid var(--line);border-radius:16px;overflow:hidden;cursor:pointer;
     background:#1b2230;transition:.16s}
   .song:hover{border-color:var(--accent);transform:translateY(-3px)}
-  .song .art{position:absolute;inset:0;display:grid;place-items:center;font-size:46px;color:#3a475a;background:linear-gradient(135deg,#1b2230,#243043)}
-  .song .art img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s}
-  .song:hover .art img{transform:scale(1.05)}
-  .song .scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.12) 42%,rgba(0,0,0,.84))}
+  .song .art{position:absolute;inset:0;background:linear-gradient(135deg,#1b2230,#243043)}
+  .song .art .glow{position:absolute;inset:0;background:radial-gradient(120% 85% at 78% -10%,rgba(255,255,255,.26),transparent 55%)}
+  .song .art .note{position:absolute;inset:0;display:grid;place-items:center;font-size:86px;color:rgba(255,255,255,.16);transition:transform .3s}
+  .song:hover .art .note{transform:scale(1.08)}
+  .song .scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.08) 45%,rgba(0,0,0,.72))}
   .song .info{position:absolute;left:0;right:0;bottom:0;padding:12px 14px;z-index:2}
   .song .nm{font-weight:800;font-size:17px;line-height:1.2;text-shadow:0 2px 12px rgba(0,0,0,.95);margin-bottom:9px}
   .song .row{display:flex;gap:8px;align-items:center}
@@ -391,6 +392,9 @@ function coverFallback(img,dir){ const t=img.dataset.t||'';   // try .jpeg → .
   if(!t.includes('png')){ img.dataset.t=t+'png'; img.src=dir+'cover.png'; return; }
   const art=img.parentNode; if(art){ art.textContent='🎵'; } }
 let curFilter='all';
+// deterministic colour + glow tile per song (instead of cover art)
+function songHue(t){ let h=0; for(let i=0;i<(t||'').length;i++) h=(h*31+t.charCodeAt(i))>>>0; return h%360; }
+function cardBg(t){ const h=songHue(t), h2=(h+38)%360; return `linear-gradient(150deg, hsl(${h} 58% 40%), hsl(${h2} 62% 20%))`; }
 async function loadLibrary(){
   try{ SONGS=(await (await fetch('/api/beta/songs',{cache:'no-store'})).json()).songs||[]; }catch(e){ SONGS=[]; }
   renderTabs(); renderGrid();
@@ -409,7 +413,7 @@ function renderGrid(){
   $('empty').classList.toggle('hidden', list.length>0);
   list.forEach(s=>{ const el=document.createElement('div'); el.className='song';
     const d=s.difficulty||'medium';
-    const art = s.cover ? `<div class="art"><img src="${esc(s.cover)}" alt="" onerror="this.parentNode.textContent='🎵'"></div>` : `<div class="art">🎵</div>`;
+    const art = `<div class="art" style="background:${cardBg(s.title)}"><span class="glow"></span><span class="note">♪</span></div>`;
     el.innerHTML=`${art}<div class="scrim"></div><span class="diff ${d}">${d}</span>
       <div class="info"><div class="nm">${esc(s.title)}</div>
       <div class="row"><button class="prev" data-id="${esc(s.id)}">▶ Preview</button><span class="play">Sing →</span></div></div>`;
