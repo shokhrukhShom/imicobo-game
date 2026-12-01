@@ -207,10 +207,18 @@ window.IM = (function () {
     clearInterval(adTimer); adTimer=setInterval(()=>{ n--; if(n<=0){ clearInterval(adTimer); btn.disabled=false; btn.textContent="Close ✕"; } else { const c=$("#imAdCount"); if(c) c.textContent=n; } },1000);
   }
   function closeAd(){ clearInterval(adTimer); const v=$("#imAdVid"); if(v){ try{ v.pause(); }catch(_){} } $("#imAdMedia").innerHTML=""; $("#imAd").classList.remove("show"); }
+  function showAdNow(){ if(adFree) return; showAd(); }    // play the 5s ad immediately (e.g. after a Studio export)
+  function promptAdFree(msg){
+    let m=document.getElementById("imLimit");
+    if(!m){ m=document.createElement("div"); m.className="im-modal"; m.id="imLimit";
+      m.innerHTML='<div class="im-card"><h3>Go ad-free</h3><p class="sub" id="imLimitMsg"></p><button class="im-go" id="imLimitBuy">Go ad-free — '+YEAR_PRICE+'</button><button class="im-close" id="imLimitClose">Not now</button></div>';
+      document.body.appendChild(m); document.getElementById("imLimitBuy").onclick=buyYear; document.getElementById("imLimitClose").onclick=function(){ m.classList.remove("show"); }; }
+    document.getElementById("imLimitMsg").textContent=msg||""; m.classList.add("show");
+  }
 
   /* ---------- boot ---------- */
   function boot(){ injectCSS(); injectDOM(); loadGIS(); refresh(); }
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",boot); else boot();
 
-  return { refresh, isAdFree, mountBanner, songFinished, buyYear, openAuth, openAccount, signout };
+  return { refresh, isAdFree, mountBanner, songFinished, showAdNow, promptAdFree, buyYear, openAuth, openAccount, signout };
 })();

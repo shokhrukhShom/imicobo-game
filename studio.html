@@ -284,6 +284,7 @@
 
     <!-- Right: Project Status & Export LRC -->
     <div class="flex items-center gap-3">
+      <span id="imTop" class="flex items-center"></span>
       <button id="projectTitleDisplay" class="text-xs text-gray-300 hover:text-white hidden md:inline truncate max-w-[200px] cursor-pointer" title="Click to rename">Untitled Song</button>
       <div class="relative">
         <button data-menu-btn data-export-menu class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-nle-accent hover:bg-nle-accentHover text-white text-xs font-semibold shadow-sm transition cursor-pointer">
@@ -447,7 +448,7 @@
         <div>
           <label class="block text-[11px] text-gray-400 mb-1">Output Filename</label>
           <div class="flex items-center bg-nle-bg border border-nle-border rounded-md overflow-hidden">
-            <input id="exportFilename" type="text" value="" placeholder="Song name" class="flex-1 min-w-0 bg-transparent px-2.5 py-1.5 text-xs text-white outline-none" />
+            <input id="exportFilename" type="text" value="" placeholder="Song name" autocomplete="off" autocapitalize="off" spellcheck="false" class="flex-1 min-w-0 bg-transparent px-2.5 py-1.5 text-xs text-white outline-none" />
             <span class="px-2.5 py-1.5 text-xs font-mono text-gray-400 bg-nle-surface border-l border-nle-border">.lrc</span>
           </div>
         </div>
@@ -5248,7 +5249,29 @@
 
     updatePitchControls();
   </script>
-<div id="imTop" style="position:fixed;top:10px;right:12px;z-index:99999"></div>
 <script src="/imicobo.js"></script>
+<script>
+/* Karaoke Studio: free 3 song-folder exports / month, then $5/yr. 5s ad after each export (free users). */
+(function(){
+  var SONG="btnExportFolder";
+  var SINGLE=["btnTopExport","btnExportPitch","btnExportMidi","btnExportVocalsMp3","btnExportBackingMp3","btnExportVocalsWav","btnExportBackingWav","btnInspectorExport"];
+  var FREE=3;
+  function key(){ var d=new Date(); return "im.studio."+d.getFullYear()+"-"+(d.getMonth()+1); }
+  function used(){ try{ return +(localStorage.getItem(key())||0); }catch(e){ return 0; } }
+  function bump(){ try{ localStorage.setItem(key(), used()+1); }catch(e){} }
+  function wire(){
+    var song=document.getElementById(SONG);
+    if(song) song.addEventListener("click", function(e){
+      if(!window.IM || IM.isAdFree()) return;                 // ad-free → unlimited, no ad
+      if(used() >= FREE){ e.preventDefault(); e.stopImmediatePropagation();
+        IM.promptAdFree("You've used your 3 free songs this month. Go unlimited and ad-free for $5/year."); return; }
+      bump(); setTimeout(function(){ IM.showAdNow(); }, 400);  // allowed → count it, play the ad
+    }, true);
+    SINGLE.forEach(function(id){ var b=document.getElementById(id); if(b) b.addEventListener("click", function(){
+      if(window.IM && !IM.isAdFree()) setTimeout(function(){ IM.showAdNow(); }, 400); }, true); });
+  }
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded", wire); else wire();
+})();
+</script>
 </body>
 </html>
