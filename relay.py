@@ -158,11 +158,12 @@ STRIPE_SECRET_KEY     = os.environ.get("STRIPE_SECRET_KEY", "").strip()
 STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "").strip()
 PRICE_DAY     = os.environ.get("STRIPE_PRICE_DAY",     "price_1Ua1xhEOL6Jd9NbKzE2Ric2A")
 PRICE_QUARTER = os.environ.get("STRIPE_PRICE_QUARTER", "price_1Ua1xhEOL6Jd9NbKz5YmPQ99")
+PRICE_YEAR    = os.environ.get("STRIPE_PRICE_YEAR",    "")   # $5/year ad-free (set this in Stripe)
 # Google Sign-In — Client ID is public (safe in the page); no client secret needed
 # for the ID-token flow. Verified server-side against Google's tokeninfo endpoint.
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID",
     "218796516810-rjvhmkc177g7elicnh1f6616td6jrekr.apps.googleusercontent.com").strip()
-PLAN_SECONDS  = {"day": 24*3600, "quarter": 90*24*3600}
+PLAN_SECONDS  = {"day": 24*3600, "quarter": 90*24*3600, "year": 365*24*3600}
 FREE_SONGS    = int(os.environ.get("FREE_SONGS", "5"))   # advertised to the frontend
 # Free songs are counted on the SERVER (per IP, or per account when signed in) so
 # incognito / a new browser can't reset them. Day rolls over at midnight in this
@@ -623,7 +624,7 @@ class Handler(BaseHTTPRequestHandler):
             mode = ("live" if STRIPE_SECRET_KEY.startswith("sk_live")
                     else "test" if STRIPE_SECRET_KEY.startswith("sk_test")
                     else "off")
-            labels = {"day": "Day Pass", "quarter": "3-Month Pass"}
+            labels = {"day": "Day Pass", "quarter": "3-Month Pass", "year": "Ad-Free (1 year)"}
             return self._json({"entitled": ok, "until": until,
                                "plan": product,
                                "plan_label": labels.get(product, "Pass") if product else None,
@@ -955,8 +956,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"error": "Payments aren't set up yet."}, 503)
             try:    body = json.loads(raw) if raw else {}
             except Exception: body = {}
-            plan = "quarter" if body.get("plan") == "quarter" else "day"
-            price = PRICE_DAY if plan == "day" else PRICE_QUARTER
+            plan = body.get("plan")
+            if plan not in ("day", "quarter", "year"):
+                plan = "day"
+            price = {"day": PRICE_DAY, "quarter": PRICE_QUARTER, "year": PRICE_YEAR}[plan]
+            if not price:
+                return self._json({"error": "That plan isn't set up yet."}, 503)
             base = self._base_url()
             params = {
                 "mode": "payment",

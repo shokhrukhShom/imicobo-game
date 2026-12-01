@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>iMicobo Karaoke</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="theme-color" content="#05070a">
 <style>
   :root{--bg:#0a0c10;--panel:#141922;--panel2:#1b2230;--line:#2a3340;--ink:#e8eef5;--dim:#8593a5;
@@ -48,6 +50,10 @@
   .mini .go{color:var(--accent);font-weight:700;font-size:14px;margin-top:10px;display:inline-block}
   .yt{--g:#f87171}.studio{--g:#22d3ee}
 
+  html.adfree .ad-banner{display:none !important}
+  .ad-banner{position:relative;z-index:1;max-width:1040px;margin:26px auto 0;padding:0 20px;display:flex;justify-content:center}
+  .house-ad{width:100%;max-width:728px;border:1px dashed var(--line);border-radius:12px;padding:14px;text-align:center;color:var(--dim);font-size:14px;background:var(--panel)}
+  .house-ad a{color:var(--accent);text-decoration:none;font-weight:700}
   footer{position:relative;z-index:1;text-align:center;color:var(--dim);font-size:12.5px;padding:22px}
   footer a{color:var(--dim);text-decoration:none;margin:0 8px}
   footer a:hover{color:var(--accent)}
@@ -56,6 +62,7 @@
 <body>
   <div class="bg"></div>
   <div class="wrap">
+    <div id="imTop" style="position:absolute;top:18px;right:20px;z-index:2"></div>
     <div class="brand">iMicobo</div>
     <h1>Karaoke</h1>
     <p class="sub">Turn any screen into a karaoke night. Phones are the mics — no app to install.</p>
@@ -93,8 +100,12 @@
     </div>
   </div>
 
+  <div class="ad-banner" id="homeBanner"></div>
+
   <footer>
     <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a> · <span>© 2026 iMicobo</span>
   </footer>
+  <script src="/imicobo.js"></script>
+  <script>IM.refresh().then(()=>IM.mountBanner(document.getElementById('homeBanner')));</script>
 </body>
 </html>

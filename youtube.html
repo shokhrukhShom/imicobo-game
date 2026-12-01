@@ -254,6 +254,7 @@
   <button class="link" id="authBtn" onclick="PAY.openAuth()">Sign in</button>
   <button class="link" id="upgradeBtn" onclick="PAY.open()">Upgrade</button>
 </nav>
+<div class="ad-banner" id="ytBanner"></div>
 
 <header class="hero">
   <h1>YouTube Karaoke</h1>
@@ -389,7 +390,7 @@
       <div class="arow"><span>Signed in as</span><b id="acctEmail">—</b></div>
     </div>
     <button class="authbtn" id="acctSetpw" style="display:none" onclick="PAY.openSetpw()">Set a password</button>
-    <button class="authbtn" id="acctBuy" style="display:none" onclick="PAY.closeAccount();PAY.show()">Get a pass</button>
+    <button class="authbtn" id="acctBuy" style="display:none" onclick="PAY.closeAccount();PAY.buy('year')">Go ad-free · $5/yr</button>
     <button class="close" onclick="PAY.closeAccount()">Done</button>
     <button class="danger" onclick="PAY.signout()">Sign out</button>
   </div>
@@ -652,7 +653,8 @@ function startPlayer(id){
 }
 function openOverlay(title){ $("#nowTitle").textContent = title; $("#overlay").classList.add("show"); }
 function closePlayer(){ $("#overlay").classList.remove("show"); try{ player && player.stopVideo && player.stopVideo(); }catch(_){}
-  try{ if(typeof PAY!=='undefined') PAY.enforce(); }catch(_){} }   // free songs used up → mute phones now the song's done
+  try{ if(typeof PAY!=='undefined') PAY.enforce(); }catch(_){}
+  try{ if(window.IM) IM.songFinished(); }catch(_){} }   // between-songs ad counter
 function openOnYouTube(q, msg){
   if(msg) toast(msg);
   window.open("https://www.youtube.com/results?search_query=" + encodeURIComponent(q + " karaoke"), "_blank", "noopener");
@@ -1172,24 +1174,11 @@ const PAY = (() => {
   // entitled AND not past expiry — so an expired pass stops counting immediately,
   // even if the page has been open since before it lapsed.
   function active(){ return !!me.entitled && (!me.until || me.until > nowSec()); }
-  function outOfFree(){ return !active() && remaining() <= 0; }
+  function outOfFree(){ return false; }   // unlimited — never blocked
   function enforce(){ try{ if(typeof MIC!=='undefined' && MIC.setLocked) MIC.setLocked(outOfFree()); }catch(_){} }
 
   // called before every song; the server decides and counts
-  async function gate(){
-    if(me.entitled && me.until && me.until <= nowSec()) await refresh();  // pass lapsed → resync
-    if(active()) return true;              // valid pass → unlimited
-    try{
-      const r = await (await fetch("/api/play/consume", {method:"POST", credentials:"same-origin"})).json();
-      if(r.free_remaining != null) me.free_remaining = r.free_remaining;
-      if(r.entitled){ me.entitled = true; render(); return true; }
-      render();
-      if(!r.allowed){ show(); enforce(); return false; }
-      return true;
-    }catch(_){
-      return true;   // network hiccup → fail open rather than block a legit singer
-    }
-  }
+  async function gate(){ return true; }   // unlimited free singing — monetized by ads + $5/yr ad-free
 
   function fmtUntil(ts){
     try{ return new Date(ts*1000).toLocaleDateString(undefined,{month:"short",day:"numeric"}); }
@@ -1209,15 +1198,8 @@ const PAY = (() => {
     }
     // upgrade button — only shown when there's something to buy
     const btn = g("upgradeBtn"); if(!btn) return;
-    if(active()){
-      btn.style.display = "none";
-    } else {
-      btn.style.display = "";
-      const r = remaining();
-      btn.textContent = r > 0 ? ("Upgrade · " + r + " free left") : "Upgrade";
-      btn.onclick = show;
-      btn.title = "";
-    }
+    if(active()){ btn.style.display = "none"; }
+    else { btn.style.display = ""; btn.textContent = "✨ Remove ads · $5/yr"; btn.onclick = ()=>buy("year"); btn.title = ""; }
   }
   function open(){ if(active()) account(); else show(); }
   function account(){
@@ -1317,6 +1299,8 @@ const PAY = (() => {
 
 render();
 </script>
+<script src="/imicobo.js"></script>
+<script>window.addEventListener("load",function(){try{IM.refresh().then(function(){IM.mountBanner(document.getElementById("ytBanner"));});}catch(e){}});</script>
 <script src="https://www.youtube.com/iframe_api"></script>
 </body>
 </html>

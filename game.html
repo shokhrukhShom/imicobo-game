@@ -198,6 +198,7 @@
 
   .soundgate{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:300;display:none;align-items:center;gap:8px;background:var(--accent);color:#06231f;font:700 15px/1 inherit;padding:13px 20px;border-radius:999px;cursor:pointer;box-shadow:0 8px 30px rgba(0,0,0,.45)}
   .soundgate.show{display:flex}
+  .ad-banner{margin:16px 0 2px;min-height:60px;display:flex;align-items:center;justify-content:center}
 </style>
 </head>
 <body>
@@ -206,6 +207,7 @@
 <header>
   <button class="back hidden" id="backBtn" onclick="goBack()">←</button>
   <h1 id="hdr">iMicobo Karaoke</h1>
+  <span id="imTop" style="display:inline-flex;margin-left:14px"></span>
   <a class="brand" href="./index.html" title="Home">⌂ iMicobo</a>
 </header>
 
@@ -233,6 +235,7 @@
     <div class="tabs" id="tabs"></div>
     <div class="grid" id="grid"></div>
     <div class="empty hidden" id="empty">No songs yet. Add a folder under <code>beta/songs/</code> with all four files.</div>
+    <div class="ad-banner" id="libBanner"></div>
   </div>
 
   <div id="playerPanel" class="hidden">
@@ -300,6 +303,7 @@
   </div>
 </div>
 
+<script src="/imicobo.js"></script>
 <script src="/qr.js"></script>
 <script>
 const $ = id => document.getElementById(id);
@@ -334,6 +338,7 @@ async function boot(){
   }catch(e){ $('code').textContent='relay?'; }
   loadLibrary();                 // songs are browsable right away
   initBgVideo(); applyBg();      // start buffering the bg video; show glow until it can play smoothly
+  try{ IM.mountBanner($('libBanner')); }catch(_){}   // banner (hidden for ad-free users)
 }
 async function pollRoom(){
   if(!myCode) return; let s; try{ s=await (await fetch(`/session?code=${myCode}`)).json(); }catch(_){ return; }
@@ -648,7 +653,8 @@ function exitReview(){ reviewMode=false; $('reviewBar').classList.remove('show')
 function onSongEnded(){ if(!referenceMode) finishSong(); }
 function finishSong(){ playing=false; finished=true; $('playBtn').textContent='▶'; cancelAnimationFrame(rafId); rafId=null;
   try{ instrAudio.pause(); origAudio.pause(); }catch(_){} showControls(); showResults();
-  if(recording) setTimeout(stopRecording,400); }   // let the final frame render, then auto-download
+  if(recording){ setTimeout(stopRecording,400); return; }   // recording → download, skip the ad this time
+  try{ IM.songFinished(); }catch(_){} }   // shared ad: after every N songs (unless ad-free)
 
 function playerPct(p){
   const cut=songTime(); const vals=[];
