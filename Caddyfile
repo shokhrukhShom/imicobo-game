@@ -1,0 +1,32 @@
+# Caddy gives you automatic, free HTTPS (required for microphone + camera access).
+# Put this at /etc/caddy/Caddyfile, then: sudo systemctl reload caddy
+imicobo.com, www.imicobo.com {
+    encode gzip
+
+    # --- Karaoke Studio needs cross-origin isolation so it can use all CPU cores
+    #     (SharedArrayBuffer). These headers do for the hosted page what serve.py
+    #     does locally. Only the studio page gets them (YouTube embeds would break
+    #     under COEP, so we keep it scoped). ---
+    @studio path /studio.html
+    header @studio Cross-Origin-Opener-Policy "same-origin"
+    header @studio Cross-Origin-Embedder-Policy "credentialless"
+
+    # --- New site pages + assets, served straight from disk so audio/video
+    #     seeking (HTTP Range) and big files work. ---
+    #     / (home), game, youtube, studio, the phone mic, qr.js, and everything
+    #     under /beta/ (bg_animation, character, songs).
+    @site {
+        path / /index.html /game.html /youtube.html /studio.html /mic.html /qr.js /favicon.svg /beta/*
+    }
+    handle @site {
+        root * /opt/imicobo
+        file_server
+    }
+
+    # --- Everything else → the Python relay: WebRTC signaling (/session, /join,
+    #     /offer, /answer, /cancel, /j), the song catalog (/api/beta/songs), and
+    #     the YouTube-Karaoke accounts / paywall / search APIs (/api/*). ---
+    handle {
+        reverse_proxy 127.0.0.1:8080
+    }
+}

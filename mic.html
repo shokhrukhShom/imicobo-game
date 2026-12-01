@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>iMicobo · Phone Mic</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#0a0c10">
+<style>
+  :root{--bg:#0a0c10;--panel:#141922;--panel2:#1b2230;--line:#2a3340;--ink:#e8eef5;--dim:#8593a5;
+    --accent:#5eead4;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171;--mono:ui-monospace,Menlo,monospace;
+    --pc:#4ade80}   /* --pc = the chosen character's colour */
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);
+    font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:grid;place-items:center;padding:26px;-webkit-tap-highlight-color:transparent}
+  .wrap{width:min(420px,100%);text-align:center}
+  .brand{font-size:13px;letter-spacing:3px;text-transform:uppercase;color:var(--dim);margin-bottom:6px}
+  h1{font-size:25px;font-weight:650;margin:0 0 6px}
+  .sub{color:var(--dim);font-size:14px;margin:0 0 22px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px 20px}
+  label{display:block;text-align:left;color:var(--dim);font-size:13px;margin:14px 2px 6px}
+  input[type=text]{width:100%;background:#0a0d12;color:var(--ink);border:1px solid var(--line);border-radius:11px;padding:13px;font:600 20px var(--mono);letter-spacing:4px;text-align:center}
+  input.name{font:600 15px inherit;letter-spacing:0}
+  input.name:focus{outline:none;border-color:var(--pc)}
+  button{width:100%;margin-top:16px;font:600 16px inherit;border:none;border-radius:12px;padding:14px;cursor:pointer;background:var(--pc);color:#05140d}
+  button:disabled{opacity:.4}
+  button.ghost{background:var(--panel2);color:var(--ink);border:1px solid var(--line)}
+  .err{color:var(--warn);font-size:13.5px;margin-top:12px;min-height:18px}
+  .live{display:none}.live.show{display:block}.form.hide{display:none}
+  /* character picker */
+  .pick-lbl{display:block;text-align:left;color:var(--dim);font-size:13px;margin:2px 2px 8px}
+  .chars{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .cbtn{background:#0a0d12;border:2px solid var(--line);border-radius:14px;padding:9px 4px 7px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;transition:.12s}
+  .cbtn img{width:48px;height:48px;object-fit:contain;pointer-events:none}
+  .cbtn .cemoji{font-size:34px;line-height:48px;display:none}
+  .cbtn .cn{font-size:11px;color:var(--dim)}
+  .cbtn.sel{border-color:var(--pc);background:rgba(255,255,255,.04)}
+  .cbtn.sel .cn{color:var(--pc);font-weight:800}
+  /* live */
+  .mic-ring{width:150px;height:150px;border-radius:50%;margin:8px auto 10px;display:grid;place-items:center;overflow:hidden;
+    background:color-mix(in srgb,var(--pc) 20%,transparent);border:3px solid var(--pc);cursor:pointer;user-select:none;transition:.15s}
+  .mic-ring img{width:118px;height:118px;object-fit:contain}
+  .mic-ring .remoji{font-size:58px;display:none}
+  .mic-ring.muted{background:rgba(130,140,160,.18);border-color:var(--dim);opacity:.6}
+  .singas{font-size:14px;color:var(--pc);font-weight:700;margin:2px 0 2px}
+  .note{font:800 34px var(--mono);color:var(--pc);min-height:42px;margin:4px 0}
+  .note.off{color:var(--dim)}
+  .meter{height:12px;background:#080a0e;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:14px 0}
+  .meter i{display:block;height:100%;width:0;background:var(--pc);transition:width .06s linear}
+  .state{color:var(--dim);font-size:14px;margin-top:6px}.state b{color:var(--ok)}
+  /* voice effect + volume */
+  .voice{margin-top:16px;text-align:left}
+  .vlabel{color:var(--dim);font-size:12px;letter-spacing:1px;text-transform:uppercase;margin:0 2px 7px}
+  .presets{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+  .pset{margin:0;padding:10px 4px;font:600 13px inherit;border-radius:11px;background:#0a0d12;border:2px solid var(--line);color:var(--ink)}
+  .pset.sel{border-color:var(--pc);color:var(--pc);background:rgba(255,255,255,.04)}
+  .vol{display:flex;align-items:center;gap:10px;margin:16px 2px 2px;color:var(--dim);font-size:13px}
+  .vol input[type=range]{flex:1;accent-color:var(--pc);height:6px}
+  .tag{display:inline-block;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:#06231f;background:var(--accent);border-radius:999px;padding:2px 8px;font-weight:800;margin-left:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">iMicobo</div>
+  <h1 id="title">Sing from this phone</h1>
+  <p class="sub">This device becomes the microphone — it listens and sends your notes to the screen.</p>
+  <div class="card">
+    <div class="form" id="form">
+      <span class="pick-lbl">Pick your character</span>
+      <div class="chars" id="chars"></div>
+      <label for="code">Code shown on the screen</label>
+      <input type="text" id="code" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="off">
+      <label for="name">Your name</label>
+      <input type="text" id="name" class="name" placeholder="e.g. Alex" maxlength="24" autocomplete="off">
+      <button id="joinBtn" onclick="join()">Start singing</button>
+      <div class="err" id="err"></div>
+    </div>
+    <div class="live" id="live">
+      <div class="mic-ring" id="ring" onclick="toggleMute()"><img id="ringImg" alt=""><span class="remoji" id="ringEmoji">🎤</span></div>
+      <div class="singas" id="singAs"></div>
+      <div class="note off" id="note">—</div>
+      <div class="meter"><i id="meter"></i></div>
+      <div class="voice">
+        <div class="vlabel">Voice effect</div>
+        <div class="presets" id="presets"></div>
+        <label class="vol">🔊 Volume <input type="range" id="vol" min="0.5" max="4" step="0.05" value="1.8"></label>
+      </div>
+      <div class="state" id="state">Connecting…</div>
+      <button class="ghost" onclick="leave()">Leave</button>
+    </div>
+  </div>
+</div>
+<script>
+const CFG={iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
+const $=id=>document.getElementById(id);
+
+/* ---- characters (each with its own colour; filenames match the uploaded art) ---- */
+const CHARS=[
+  {id:'dila',name:'Dila',color:'#4ade80',kind:'crocodile',still:['Dila-still.png']},
+  {id:'ello',name:'Ello',color:'#eef2f6',kind:'elephant', still:['Ello-stil.png','Ello-still.png']},
+  {id:'melo',name:'Melo',color:'#fcd34d',kind:'elephant', still:['Mello-still.png','Melo-still.png']},
+  {id:'roco',name:'Roco',color:'#38bdf8',kind:'raccoon',  still:['Roco-still.png']},
+  {id:'popo',name:'Popo',color:'#9aa6b2',kind:'hippo',    still:['Popo-still.png']},
+  {id:'gira',name:'Gira',color:'#f87171',kind:'giraffe',  still:['Gira-still.png']},
+];
+const EMOJI={dila:'🐊',ello:'🐘',melo:'🐘',roco:'🦝',popo:'🦛',gira:'🦒'};
+let sel=CHARS[Math.floor(Math.random()*CHARS.length)];   // random default so phones tend to differ
+let nameEdited=false;
+
+function charPath(c){ return '/beta/character/'+c.still[0]; }
+function imgFallback(img){ const c=CHARS.find(x=>x.id===img.dataset.id); if(!c) return;
+  const n=(+img.dataset.a||0)+1; if(n<c.still.length){ img.dataset.a=n; img.src='/beta/character/'+c.still[n]; }
+  else { img.style.display='none'; const em=img.parentNode.querySelector('.cemoji'); if(em) em.style.display='block'; } }
+function renderChars(){
+  $('chars').innerHTML=CHARS.map(c=>`
+    <div class="cbtn${c.id===sel.id?' sel':''}" ${c.id===sel.id?`style="--pc:${c.color}"`:''} onclick="pickChar('${c.id}')">
+      <img data-id="${c.id}" src="${charPath(c)}" alt="${c.name}" onerror="imgFallback(this)">
+      <span class="cemoji">${EMOJI[c.id]||'🎤'}</span>
+      <span class="cn">${c.name}</span>
+    </div>`).join('');
+}
+function pickChar(id){ const c=CHARS.find(x=>x.id===id); if(!c) return; sel=c;
+  document.documentElement.style.setProperty('--pc',sel.color); renderChars();
+  if(!nameEdited) $('name').value=sel.name; sendMeta(); }
+function applyAccent(){ document.documentElement.style.setProperty('--pc',sel.color); }
+function nameVal(){ return ($('name').value.trim()||sel.name); }
+
+let pc=null, dc=null, stream=null, code=null, micID=null, muted=false;
+let ac=null, an=null, buf=null, hist=[], sendTimer=null, meterRAF=null;
+let rawSrc=null, dryGain=null, wetGain=null, conv=null, master=null, comp=null, dest=null, outStream=null;
+
+/* ---- voice presets (synthetic reverb, no external files) + boostable volume ---- */
+const PRESETS={
+  clean:   {label:'Clean',    wet:0.00, sec:0.30, decay:2.0},
+  karaoke: {label:'Karaoke',  wet:0.24, sec:1.10, decay:2.2},
+  bigroom: {label:'Big Room', wet:0.34, sec:1.90, decay:2.6},
+  concert: {label:'Concert',  wet:0.48, sec:3.00, decay:3.2},
+};
+let curPreset='karaoke', VOL=1.8;
+function makeIR(ac,seconds,decay){ const rate=ac.sampleRate, len=Math.max(1,Math.floor(rate*seconds)), ir=ac.createBuffer(2,len,rate);
+  for(let ch=0;ch<2;ch++){ const d=ir.getChannelData(ch); for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,decay); } return ir; }
+function renderPresets(){ const el=$('presets'); if(!el) return;
+  el.innerHTML=Object.keys(PRESETS).map(k=>`<button type="button" class="pset${k===curPreset?' sel':''}" onclick="applyPreset('${k}')">${PRESETS[k].label}</button>`).join(''); }
+function applyPreset(k){ if(!PRESETS[k]) return; curPreset=k; renderPresets();
+  if(ac&&wetGain&&conv){ const p=PRESETS[k]; wetGain.gain.value=p.wet; try{ conv.buffer=makeIR(ac,p.sec,p.decay); }catch(_){} } }
+
+/* raw mic → (dry + reverb) → master gain → limiter → WebRTC. Pitch stays on the RAW signal. */
+function buildAudioGraph(ms){
+  ac=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
+  rawSrc=ac.createMediaStreamSource(ms);
+  an=ac.createAnalyser(); an.fftSize=2048; an.smoothingTimeConstant=0; buf=new Float32Array(an.fftSize); rawSrc.connect(an);  // pitch/meter tap (clean)
+  dryGain=ac.createGain(); dryGain.gain.value=1;
+  conv=ac.createConvolver(); wetGain=ac.createGain(); wetGain.gain.value=PRESETS[curPreset].wet;
+  rawSrc.connect(dryGain); rawSrc.connect(conv); conv.connect(wetGain);
+  master=ac.createGain(); master.gain.value=VOL; dryGain.connect(master); wetGain.connect(master);
+  comp=ac.createDynamicsCompressor();                 // gentle limiter so the boosted signal doesn't clip harshly
+  comp.threshold.value=-10; comp.knee.value=20; comp.ratio.value=8; comp.attack.value=0.003; comp.release.value=0.25;
+  master.connect(comp);
+  dest=ac.createMediaStreamDestination(); comp.connect(dest); outStream=dest.stream;
+  applyPreset(curPreset);
+}
+
+/* tell the screen which character/name/colour this phone is (sent on data-channel open) */
+function sendMeta(){ if(dc&&dc.readyState==='open'){ try{ dc.send(JSON.stringify({t:'meta',char:sel.id,name:nameVal(),color:sel.color})); }catch(_){} } }
+
+async function join(){
+  code=$('code').value.trim();
+  if(code.length<4){ $('err').textContent='Enter the code from the screen.'; return; }
+  $('joinBtn').disabled=true; $('err').textContent='';
+  const name=encodeURIComponent(nameVal());
+  try{
+    const j=await (await fetch(`/join?code=${code}&name=${name}`,{method:'POST'})).json();
+    if(!j.mic){ $('err').textContent=j.error||"That code isn't valid."; $('joinBtn').disabled=false; return; }
+    micID=j.mic;
+    stream=await navigator.mediaDevices.getUserMedia({audio:{
+      echoCancellation:false, noiseSuppression:false, autoGainControl:false, channelCount:1, sampleRate:48000 }});
+    buildAudioGraph(stream);                     // apply the chosen effect + volume to what we send
+    pc=new RTCPeerConnection(CFG);
+    outStream.getTracks().forEach(t=>pc.addTrack(t,outStream));   // send the PROCESSED voice
+    dc=pc.createDataChannel('pitch');           // phone → screen: character meta, then the detected note
+    dc.onopen=()=>{ $('state').innerHTML='You are <b>live</b> — sing!'; sendMeta(); };
+    pc.onconnectionstatechange=()=>{ const s=pc.connectionState;
+      if(s==='connected'){ startAudioAnalysis(); }
+      else if(s==='failed'){ $('state').textContent='Connection failed — try again.'; }
+      else if(s==='disconnected'){ $('state').textContent='Reconnecting…'; } };
+    // live view themed to the character
+    $('form').classList.add('hide'); $('live').classList.add('show'); $('title').textContent='Microphone';
+    $('singAs').textContent='Singing as '+nameVal();
+    const ri=$('ringImg'); ri.style.display=''; ri.dataset.id=sel.id; ri.dataset.a='0';
+    ri.onerror=()=>{ imgFallback(ri); if(ri.style.display==='none') $('ringEmoji').style.display='block'; };
+    ri.src=charPath(sel);
+    const offer=await pc.createOffer(); offer.sdp=tuneOpus(offer.sdp); await pc.setLocalDescription(offer);
+    try{ const snd=pc.getSenders().find(s=>s.track&&s.track.kind==='audio');   // prioritize the voice (matches /mic.html)
+      if(snd){ const pr=snd.getParameters(); if(!pr.encodings||!pr.encodings.length) pr.encodings=[{}];
+        pr.encodings[0].maxBitrate=256000; pr.encodings[0].networkPriority='high'; await snd.setParameters(pr); } }catch(_){}
+    await iceDone(pc);
+    await fetch(`/offer?code=${code}&mic=${micID}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(pc.localDescription)});
+    for(let i=0;i<60;i++){ const d=await (await fetch(`/answer?code=${code}&mic=${micID}`)).json();
+      if(d.sdp){ await pc.setRemoteDescription(JSON.parse(d.sdp)); break; } await new Promise(r=>setTimeout(r,300)); }
+  }catch(e){ $('err').textContent='Could not reach the screen. Check the code and your connection.'; $('joinBtn').disabled=false; $('form').classList.remove('hide'); $('live').classList.remove('show'); }
+}
+
+/* ---- local pitch detection on the RAW mic (analyser built in buildAudioGraph) ---- */
+function startAudioAnalysis(){
+  if(!an||!ac) return; if(ac.state!=='running') ac.resume().catch(()=>{});
+  let floor=0.012, voiced=0;
+  sendTimer=setInterval(()=>{
+    if(!an) return; an.getFloatTimeDomainData(buf);
+    let rms=0; for(let i=0;i<buf.length;i++) rms+=buf[i]*buf[i]; rms=Math.sqrt(rms/buf.length);
+    const singing = voiced>=2;
+    if(rms < floor) floor = rms*0.5+floor*0.5;
+    else if(!singing) floor = floor*0.99 + rms*0.01;
+    const strong = rms > Math.max(0.016, floor*3.2);
+    let hz = strong ? detectPitchFast(buf,ac.sampleRate) : -1;
+    if(strong && hz>0) voiced = Math.min(voiced+2, 12); else voiced = Math.max(voiced-1, 0);
+    let out=-1;
+    if(voiced>=3 && hz>0 && !muted){
+      hist.push(hz); if(hist.length>5) hist.shift(); const s=[...hist].sort((a,b)=>a-b); out=s[s.length>>1];
+    } else hist.length=0;
+    const n=$('note');
+    if(out>0){ n.textContent=noteName(out); n.classList.remove('off'); } else { n.textContent='—'; n.classList.add('off'); }
+    if(dc&&dc.readyState==='open') dc.send(String(out>0?out:-1));
+  }, 60);
+  const md=new Uint8Array(an.frequencyBinCount), bar=$('meter');
+  (function draw(){ if(!an) return; an.getByteFrequencyData(md); let s=0; for(const v of md) s+=v;
+    bar.style.width=Math.min(100,(s/md.length)*1.6)+'%'; meterRAF=requestAnimationFrame(draw); })();
+}
+function noteName(hz){ const m=Math.round(69+12*Math.log2(hz/440)); const N=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+  return N[((m%12)+12)%12]+(Math.floor(m/12)-1); }
+
+/* decimate ×4 then autocorrelate only across the vocal range → ~40× cheaper than full ACF */
+function detectPitchFast(b,rate){
+  const D=4, n=(b.length/D)|0, ds=new Float32Array(n); let rms=0;
+  for(let i=0;i<n;i++){ let s=0; for(let k=0;k<D;k++) s+=b[i*D+k]; const v=s/D; ds[i]=v; rms+=v*v; }
+  rms=Math.sqrt(rms/n); if(rms<0.008) return -1;
+  const rd=rate/D, minLag=Math.max(2,(rd/1100)|0), maxLag=Math.min(n-2,(rd/70)|0);
+  let c0=0; for(let i=0;i<n;i++) c0+=ds[i]*ds[i];
+  const acf=lag=>{ let s=0; for(let i=0;i<n-lag;i++) s+=ds[i]*ds[i+lag]; return s; };
+  let best=-1,bestLag=-1; for(let lag=minLag;lag<=maxLag;lag++){ const s=acf(lag); if(s>best){ best=s; bestLag=lag; } }
+  if(bestLag<=0 || best/(c0||1)<0.5) return -1;
+  let T=bestLag; const cm=acf(bestLag-1),cc=best,cp=acf(bestLag+1),a=(cm+cp-2*cc)/2,bb=(cp-cm)/2; if(a) T=bestLag-bb/(2*a);
+  const f=rd/T; return (f<70||f>1100)?-1:f;
+}
+
+function tuneOpus(sdp){ const m=sdp.match(/a=rtpmap:(\d+) opus/i); if(!m) return sdp; const pt=m[1];
+  return sdp.split('\r\n').flatMap(line=>{ if(line.startsWith(`a=fmtp:${pt} `)){ let l=line;
+    if(!/maxaveragebitrate=/.test(l)) l+=';maxaveragebitrate=256000'; if(!/stereo=/.test(l)) l+=';stereo=0';
+    if(!/useinbandfec=/.test(l)) l+=';useinbandfec=1'; if(!/minptime=/.test(l)) l+=';minptime=10'; return [l,`a=ptime:10`]; } return [line]; }).join('\r\n'); }
+function iceDone(pc){ return new Promise(res=>{ if(pc.iceGatheringState==='complete') return res();
+  const c=()=>{ if(pc.iceGatheringState==='complete'){ pc.removeEventListener('icegatheringstatechange',c); res(); } };
+  pc.addEventListener('icegatheringstatechange',c); setTimeout(res,3000); }); }
+
+function toggleMute(){ muted=!muted; if(stream) stream.getAudioTracks().forEach(t=>t.enabled=!muted);
+  $('ring').classList.toggle('muted',muted); }
+async function leave(){ if(code&&micID){ try{ await fetch(`/cancel?code=${code}&mic=${micID}`,{method:'POST'}); }catch(_){} }
+  try{ pc&&pc.close(); }catch(_){} if(stream) stream.getTracks().forEach(t=>t.stop());
+  if(sendTimer) clearInterval(sendTimer); if(meterRAF) cancelAnimationFrame(meterRAF); location.reload(); }
+
+/* ---- init (after all declarations so nothing is read before it exists) ---- */
+applyAccent(); renderChars(); renderPresets(); $('name').value=sel.name;
+$('name').addEventListener('input',()=>{ nameEdited=true; });
+$('vol').addEventListener('input',e=>{ VOL=+e.target.value; if(master) master.gain.value=VOL; });
+$('code').addEventListener('input',e=>{ e.target.value=e.target.value.replace(/\D/g,'').slice(0,6); });
+const q=new URLSearchParams(location.search).get('c'); if(q) $('code').value=q.replace(/\D/g,'').slice(0,6);
+</script>
+</body>
+</html>

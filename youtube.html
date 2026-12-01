@@ -1,0 +1,1322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>YouTube Karaoke · iMicobo</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0a0c10">
+<meta name="description" content="Sing your favorite karaoke online — free, no account. Thousands of songs with on-screen lyrics.">
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-SYDDP5B9QM"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-SYDDP5B9QM');
+</script>
+<style>
+  :root{
+    --bg:#0a0c10; --bg2:#0d1017; --panel:#141922; --panel2:#1b2230; --line:#2a3340;
+    --ink:#e8eef5; --dim:#8593a5; --accent:#5eead4; --accent2:#22d3ee;
+    --ok:#4ade80; --warn:#fbbf24; --bad:#f87171;
+    --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+    --barh:48px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+  body{padding-bottom:var(--barh)}
+  a{color:inherit}
+  img{display:block}
+
+  /* ---------- nav ---------- */
+  .nav{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:18px;
+    padding:14px 22px;background:rgba(10,12,16,.86);backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line)}
+  .brand{display:flex;align-items:baseline;gap:8px;font-weight:750;font-size:20px;
+    letter-spacing:.3px;cursor:pointer;white-space:nowrap}
+  .brand .dot{color:var(--accent)}
+  .tag{color:var(--dim);font-size:13px;white-space:nowrap}
+  .nav-spacer{flex:1}
+  .nav a.link,.nav button.link{background:none;border:none;color:var(--dim);
+    font:inherit;font-size:14px;cursor:pointer;padding:8px 10px;border-radius:9px;
+    text-decoration:none;white-space:nowrap}
+  .nav a.link:hover,.nav button.link:hover{color:var(--ink);background:var(--panel2)}
+  .coffee{background:var(--accent)!important;color:#06231f!important;font-weight:650;
+    padding:8px 14px!important}
+  .coffee:hover{filter:brightness(1.07)}
+
+  /* ---------- hero + search ---------- */
+  .hero{padding:44px 22px 26px;text-align:center;
+    background:radial-gradient(1200px 340px at 50% -60px,rgba(94,234,212,.10),transparent)}
+  .hero h1{font-size:clamp(26px,4vw,40px);font-weight:750;margin:0 0 8px}
+  .hero p{color:var(--dim);margin:0 0 22px;font-size:16px}
+  .search{display:flex;max-width:640px;margin:0 auto;gap:0;
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    overflow:hidden;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+  .search:focus-within{border-color:var(--accent)}
+  .search input{flex:1;background:none;border:none;color:var(--ink);
+    font:inherit;font-size:16px;padding:15px 18px;outline:none}
+  .search input::placeholder{color:var(--dim)}
+  .search button{background:var(--accent);color:#06231f;border:none;font:600 15px inherit;
+    padding:0 22px;cursor:pointer}
+  .search button:hover{filter:brightness(1.07)}
+
+  /* ---------- rows ---------- */
+  main{padding:6px 0 40px}
+  .row{margin:26px 0}
+  .row h2{font-size:18px;margin:0 0 12px;padding:0 22px;display:flex;align-items:center;gap:10px}
+  .row h2 .count{color:var(--dim);font-size:13px;font-weight:400}
+  .track{display:flex;gap:14px;overflow-x:auto;padding:2px 22px 12px;
+    scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+  .track::-webkit-scrollbar{height:8px}
+  .track::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
+  .card{scroll-snap-align:start;flex:0 0 auto;width:190px;cursor:pointer;
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    overflow:hidden;transition:.16s;position:relative}
+  .card:hover{transform:translateY(-3px);border-color:var(--accent);
+    box-shadow:0 10px 26px rgba(0,0,0,.4)}
+  .card .thumb{height:112px;background:linear-gradient(135deg,var(--panel2),#0e1420);
+    display:grid;place-items:center;position:relative;overflow:hidden}
+  .card .thumb img{width:100%;height:100%;object-fit:cover}
+  .card .thumb .ic{font-size:30px;opacity:.5}
+  .card .thumb .play{position:absolute;inset:0;display:grid;place-items:center;
+    background:rgba(6,35,31,.0);transition:.16s;font-size:34px;color:#fff;opacity:0}
+  .card:hover .thumb .play{background:rgba(6,15,20,.45);opacity:1}
+  .card .meta{padding:11px 12px 13px}
+  .card .t{font-weight:600;font-size:14px;line-height:1.3;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .card .a{color:var(--dim);font-size:12.5px;margin-top:3px;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  .empty{color:var(--dim);font-size:14px;padding:0 22px}
+
+  /* ---------- immersive player ---------- */
+  .overlay{position:fixed;top:0;left:0;right:0;bottom:var(--barh);z-index:100;
+    background:#000;display:none;flex-direction:column}
+  .overlay.show{display:flex}
+  .overlay .bar{display:flex;align-items:center;gap:12px;padding:12px 18px;
+    background:linear-gradient(180deg,rgba(10,12,16,.92),rgba(10,12,16,0));
+    position:absolute;top:0;left:0;right:0;z-index:2}
+  .overlay .bar .t{font-weight:650;font-size:16px;flex:1;overflow:hidden;
+    text-overflow:ellipsis;white-space:nowrap;text-shadow:0 1px 6px rgba(0,0,0,.8)}
+  .overlay .bar button{background:rgba(20,25,34,.7);border:1px solid var(--line);color:var(--ink);
+    font:600 14px inherit;border-radius:10px;padding:9px 16px;cursor:pointer;backdrop-filter:blur(6px)}
+  .overlay .bar button:hover{border-color:var(--accent)}
+  .video{flex:1;position:relative;background:#000}
+  .video iframe,.video #ytplayer{position:absolute;inset:0;width:100%;height:100%;border:0}
+  .loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim);font-size:14px}
+
+  /* ---------- bottom mic status bar ---------- */
+  .micbar{position:fixed;left:0;right:0;bottom:0;height:var(--barh);z-index:150;
+    display:flex;align-items:center;gap:12px;padding:0 16px;
+    background:var(--panel);border-top:1px solid var(--line);font-size:13.5px}
+  .micbar .dot{width:9px;height:9px;border-radius:50%;background:var(--dim);flex:0 0 auto}
+  .micbar.live .dot{background:var(--ok);box-shadow:0 0 9px var(--ok)}
+  .micbar.fair .dot{background:var(--warn);box-shadow:0 0 9px var(--warn)}
+  .micbar.poor .dot{background:var(--bad);box-shadow:0 0 9px var(--bad)}
+  .micbar .txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .micbar .txt b{font-weight:650}
+  .micbar.fair .txt b{color:var(--warn)} .micbar.poor .txt b{color:var(--bad)}
+  .micbar.live .txt b{color:var(--ok)}
+  .micbar .stat{color:var(--dim);font-family:var(--mono);font-size:12px;white-space:nowrap}
+  .micbar .sp{flex:1}
+  .micbar button{background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+    font:600 13px inherit;border-radius:9px;padding:7px 14px;cursor:pointer;white-space:nowrap}
+  .micbar button:hover{border-color:var(--accent)}
+  .micbar button.go{background:var(--accent);color:#06231f;border-color:var(--accent)}
+  @media (max-width:640px){ .micbar .stat{display:none} }
+
+  /* ---------- modals ---------- */
+  .modal{position:fixed;inset:0;z-index:200;background:rgba(4,6,9,.86);
+    display:none;align-items:center;justify-content:center;padding:22px}
+  .modal.show{display:flex}
+  .sheet{width:min(560px,100%);max-height:86vh;overflow:auto;background:var(--panel);
+    border:1px solid var(--line);border-radius:16px;padding:26px 26px 28px;text-align:center}
+  .sheet.left{text-align:left}
+  .sheet h3{margin:0 0 4px;font-size:20px}
+  .sheet .sub{color:var(--dim);margin:0 0 18px;font-size:14px}
+  .sheet h4{margin:20px 0 6px;font-size:15px;color:var(--accent)}
+  .sheet ol{margin:6px 0;padding-left:20px;text-align:left}
+  .sheet li{margin:6px 0;font-size:14.5px}
+  .sheet .close{margin-top:22px;width:100%;background:var(--accent);color:#06231f;
+    border:none;font:650 15px inherit;border-radius:11px;padding:12px;cursor:pointer}
+  .sheet a.cta{display:inline-block;margin-top:6px;color:var(--accent);text-decoration:none;font-weight:600}
+  /* pairing */
+  .pcode{font:700 44px var(--mono);letter-spacing:10px;color:var(--accent);margin:14px 0 4px;white-space:nowrap}
+  .pcode.wait{color:var(--dim);opacity:.4}
+  .pqr{width:200px;height:200px;background:#fff;border-radius:14px;padding:10px;margin:14px auto 4px;display:none}
+  .pqr.show{display:block}.pqr svg{width:100%;height:100%;display:block}
+  .phint{color:var(--dim);font-size:13.5px;margin-top:8px}
+  .miclink{display:inline-block;margin-top:14px;color:var(--accent);font-size:13.5px;text-decoration:none}
+  .miclink:hover{text-decoration:underline}
+  .proster{display:flex;flex-direction:column;gap:8px;margin:14px 0 2px;text-align:left}
+  .pmic{display:flex;align-items:center;gap:10px;background:var(--panel2);
+    border:1px solid var(--line);border-radius:12px;padding:9px 11px}
+  .pmic .who{flex:1;min-width:0}
+  .pmic .nm{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pmic .st{font-size:11px;color:var(--dim);font-family:var(--mono)}
+  .pmic .st.ok{color:var(--ok)} .pmic .st.fair{color:var(--warn)} .pmic .st.poor{color:var(--bad)}
+  .pmic input[type=range]{width:84px;accent-color:var(--accent)}
+  .pmic .mute{background:var(--panel);border:1px solid var(--line);color:var(--ink);
+    font:600 12px inherit;border-radius:9px;padding:6px 10px;cursor:pointer;white-space:nowrap}
+  .pmic.muted .mute{background:var(--bad);color:#2a0b0b;border-color:var(--bad)}
+  .pmic.muted .nm{color:var(--dim)}
+  .sheet .danger{margin-top:10px;background:none;border:1px solid var(--line);color:var(--dim);
+    font:600 13px inherit;border-radius:10px;padding:9px 14px;cursor:pointer;width:100%}
+  .sheet .danger:hover{border-color:var(--bad);color:var(--bad)}
+
+  /* ---------- toast ---------- */
+  .toast{position:fixed;left:50%;bottom:calc(var(--barh) + 16px);transform:translateX(-50%);z-index:220;
+    background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+    padding:12px 18px;border-radius:12px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.5);
+    opacity:0;pointer-events:none;transition:.25s;max-width:90vw;text-align:center}
+  .toast.show{opacity:1}
+  /* paywall */
+  .nav .link.pro{color:var(--ok);cursor:default}
+  .nav .link.pro:hover{background:none}
+  .plans{display:flex;gap:10px;margin:14px 0}
+  .plan{flex:1;position:relative;background:var(--panel2);border:1px solid var(--line);
+    border-radius:14px;padding:18px 12px 14px;cursor:pointer;text-align:center;color:var(--ink);
+    font:inherit;transition:.15s}
+  .plan:hover{border-color:var(--accent);transform:translateY(-2px)}
+  .plan.best{border-color:var(--accent)}
+  .plan .tag{position:absolute;top:-10px;left:50%;transform:translateX(-50%);background:var(--accent);
+    color:#06231f;font:700 10px/1 inherit;padding:4px 9px;border-radius:999px;white-space:nowrap;letter-spacing:.3px}
+  .plan .pname{font-weight:700;font-size:14px}
+  .plan .pprice{font:800 26px var(--mono);margin:7px 0 2px;color:var(--accent)}
+  .plan .pdesc{font-size:12px;color:var(--dim)}
+  .consent{display:flex;gap:9px;align-items:flex-start;text-align:left;font-size:12.5px;
+    color:var(--dim);margin:4px 2px 2px;cursor:pointer}
+  .consent input{margin-top:2px;flex:none}
+  .fine{font-size:11.5px;color:var(--dim);margin:12px 0 0}
+  .fine a{color:var(--accent)}
+  .gbtn{display:flex;justify-content:center;min-height:40px;margin:4px 0 2px}
+  .gnote{text-align:center;font-size:12.5px;color:var(--dim);margin:2px 0 8px}
+  .authin{width:100%;background:#0d1017;border:1px solid var(--line);color:var(--ink);
+    font:inherit;padding:11px 13px;border-radius:10px;margin:5px 0}
+  .authbtn{width:100%;background:var(--accent);color:#06231f;font:inherit;font-weight:700;
+    border:none;border-radius:10px;padding:12px;margin-top:8px;cursor:pointer}
+  .authbtn:disabled{opacity:.6;cursor:default}
+  .authmsg{font-size:12.5px;margin:6px 2px 0;color:var(--warn)}
+  .authmsg.err{color:var(--bad)} .authmsg.ok{color:var(--accent)}
+  .authfoot{display:flex;justify-content:space-between;margin:10px 2px 2px;font-size:12.5px}
+  .authfoot a{color:var(--accent);text-decoration:none}
+  .pwwrap{position:relative}
+  .pwwrap .authin{padding-right:60px;width:100%}
+  .pweye{position:absolute;right:8px;top:calc(50% - 1px);transform:translateY(-50%);
+    background:none;border:none;color:var(--accent);font:inherit;font-size:12.5px;
+    cursor:pointer;padding:4px 6px}
+  .testnote{text-align:center;font-size:12px;color:var(--warn);margin:10px 0 0;
+    background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.25);border-radius:9px;padding:8px 10px}
+  .testnote b{color:var(--ink);font-family:var(--mono)}
+  .acct{margin:8px 0 4px}
+  .arow{display:flex;justify-content:space-between;gap:16px;padding:11px 2px;border-bottom:1px solid var(--line);font-size:14px}
+  .arow span{color:var(--dim)}
+  .arow b{color:var(--ink);text-align:right}
+  .signedin{text-align:center;font-size:13px;color:var(--dim);margin:2px 0 6px}
+  .signedin b{color:var(--ink)}
+  .signedin a{color:var(--accent)}
+  .ordiv{display:flex;align-items:center;gap:10px;color:var(--dim);font-size:11.5px;margin:12px 2px 2px;text-transform:lowercase}
+  .ordiv::before,.ordiv::after{content:"";flex:1;height:1px;background:var(--line)}
+  /* footer */
+  .foot{text-align:center;padding:30px 16px calc(var(--barh) + 28px);color:var(--dim);font-size:12.5px}
+  .foot a{color:var(--dim);text-decoration:none;margin:0 3px}
+  .foot a:hover{color:var(--ink)}
+  .foot .c{display:block;margin-top:7px;opacity:.65}
+
+  @media (max-width:640px){
+    .tag{display:none}
+    .card{width:150px}
+    .card .thumb{height:92px}
+  }
+  audio{display:none}
+  .soundgate{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:300;
+    display:none;align-items:center;gap:8px;background:var(--accent);color:#06231f;
+    font:700 15px/1 inherit;padding:14px 22px;border-radius:999px;cursor:pointer;
+    box-shadow:0 8px 30px rgba(0,0,0,.45);animation:sgpulse 1.6s ease-in-out infinite}
+  .soundgate.show{display:flex}
+  @keyframes sgpulse{0%,100%{transform:translateX(-50%) scale(1)}50%{transform:translateX(-50%) scale(1.04)}}
+</style>
+</head>
+<body>
+<div class="soundgate" id="soundGate" onclick="enableSound()">🔊 Tap to enable sound</div>
+
+<nav class="nav">
+  <div class="brand" onclick="location.href='/'"><span>iMic<span class="dot">o</span>bo</span></div>
+  <span class="tag">YouTube Karaoke</span>
+  <a class="link" href="/" style="text-decoration:none">⌂ Home</a>
+  <span class="nav-spacer"></span>
+  <button class="link" onclick="openHelp()">❔ How to connect</button>
+  <button class="link" onclick="MIC.pair()">📱 Pair phone</button>
+  <button class="link" id="authBtn" onclick="PAY.openAuth()">Sign in</button>
+  <button class="link" id="upgradeBtn" onclick="PAY.open()">Upgrade</button>
+</nav>
+
+<header class="hero">
+  <h1>YouTube Karaoke</h1>
+  <p>5 free songs a day · pick a song and the words are on screen.</p>
+  <form class="search" onsubmit="return doSearch(event)">
+    <input id="q" type="search" placeholder="Search any song…  e.g. Bohemian Rhapsody" autocomplete="off">
+    <button type="submit">Search</button>
+  </form>
+</header>
+
+<main id="main"><!-- rows injected here --></main>
+
+<footer class="foot">
+  <a href="/">Home</a> · <a href="/privacy-policy" target="_blank" rel="noopener">Privacy</a> · <a href="/terms" target="_blank" rel="noopener">Terms</a>
+  <span class="c">© 2026 iMicobo</span>
+</footer>
+
+<!-- immersive player -->
+<div class="overlay" id="overlay">
+  <div class="bar">
+    <span class="t" id="nowTitle">—</span>
+    <button onclick="closePlayer()">✕ Close</button>
+  </div>
+  <div class="video">
+    <div id="ytplayer"></div>
+    <div class="loading" id="playerLoading">Loading karaoke…</div>
+  </div>
+</div>
+
+<!-- bottom wireless-mic status bar -->
+<div class="micbar" id="micbar">
+  <span class="dot"></span>
+  <span class="txt" id="micText">Wireless mic: <b>not connected</b></span>
+  <span class="stat" id="micStat"></span>
+  <span class="sp"></span>
+  <button class="go" id="micBtn" onclick="MIC.pair()">Pair phone</button>
+</div>
+
+<!-- instructions modal -->
+<div class="modal" id="help">
+  <div class="sheet left">
+    <h3>Connect your phone as the mic</h3>
+    <p class="sub">Turn your phone into a wireless microphone over Wi-Fi.</p>
+    <ol>
+      <li>Keep this screen open on your computer or TV.</li>
+      <li>Put your <b>phone and this computer on the same Wi-Fi</b> — ideally the <b>5&nbsp;GHz</b> band (often named “…-5G”). Far less lag than 2.4&nbsp;GHz.</li>
+      <li>Click <b>Pair phone</b>, then scan the QR or type the 4-digit code on your phone.</li>
+      <li>Sing — your voice comes out of this screen’s speakers, over the music. Watch the bar at the bottom for connection quality.</li>
+    </ol>
+    <p class="sub" style="margin-top:18px">If your voice sounds delayed, it’s almost always the Wi-Fi — move closer to the router or switch to 5&nbsp;GHz.</p>
+    <button class="close" onclick="closeHelp()">Got it</button>
+  </div>
+</div>
+
+<!-- pairing modal -->
+<div class="modal" id="pair">
+  <div class="sheet">
+    <h3>Add microphones</h3>
+    <p class="sub">Up to 6 phones can sing at once. Scan or type the code — the same code works for everyone.</p>
+    <div class="pqr" id="pairQR"></div>
+    <div class="pcode wait" id="pairCode">– – – –</div>
+    <div class="proster" id="pairRoster"></div>
+    <div class="phint" id="pairHint">Starting…</div>
+    <a class="miclink" id="pairMicLink" href="/mic.html" target="_blank" rel="noopener">🎤 No app? Use this device or a laptop as a mic</a>
+    <button class="close" onclick="MIC.closeModal()">Done</button>
+    <button class="danger" id="pairDisconnect" style="display:none" onclick="MIC.disconnectAll()">Disconnect everyone</button>
+  </div>
+</div>
+
+<audio id="micAudio" autoplay></audio>
+<div class="toast" id="toast"></div>
+
+<!-- paywall modal -->
+<div class="modal" id="paywall">
+  <div class="sheet">
+    <h3 id="payTitle">Keep the party going 🎉</h3>
+    <p class="sub" id="paySub">You've used your 5 free songs for today. Unlock unlimited singing — up to 6 mics at once.</p>
+
+    <div class="plans">
+      <button class="plan" onclick="PAY.buy('day')">
+        <div class="pname">Day Pass</div>
+        <div class="pprice">$3.99</div>
+        <div class="pdesc">Unlimited for 24 hours</div>
+      </button>
+      <button class="plan best" onclick="PAY.buy('quarter')">
+        <div class="tag">BEST VALUE</div>
+        <div class="pname">3-Month Pass</div>
+        <div class="pprice">$14.99</div>
+        <div class="pdesc">Unlimited for 90 days</div>
+      </button>
+    </div>
+    <p class="gnote" style="margin:6px 2px 2px">Tap a pass to check out securely with your card.</p>
+    <label class="consent"><input type="checkbox" id="consentChk">
+      Email me occasional holiday &amp; birthday karaoke deals. Unsubscribe anytime.</label>
+    <p class="fine">Secure checkout by Stripe. One-time payment — nothing auto-renews.
+      <a href="/privacy-policy" target="_blank">Privacy</a></p>
+    <p class="testnote" id="payTest" style="display:none">🧪 Test mode — pay with card <b>4242 4242 4242 4242</b>, any future date &amp; any CVC.</p>
+    <p class="gnote" style="margin-top:8px">Already have a pass? <a href="#" onclick="PAY.openAuth();return false">Sign in</a></p>
+    <button class="close" onclick="PAY.hide()">Maybe later</button>
+  </div>
+</div>
+
+<!-- sign in / create account modal -->
+<div class="modal" id="auth">
+  <div class="sheet">
+    <h3 id="authTitle">Sign in</h3>
+    <p class="sub" id="authSub">Sign in to unlock your pass on any device.</p>
+    <div id="gbtn" class="gbtn"></div>
+    <div class="ordiv"><span>or with email</span></div>
+    <input id="authEmail" class="authin" type="email" placeholder="you@example.com" autocomplete="email">
+    <div class="pwwrap">
+      <input id="authPass" class="authin" type="password" placeholder="Password (8+ characters)" autocomplete="current-password">
+      <button type="button" class="pweye" aria-label="Show password" onclick="togglePw(this)">Show</button>
+    </div>
+    <div id="authMsg" class="authmsg" style="display:none"></div>
+    <button class="authbtn" id="authGo" onclick="PAY.authSubmit()">Sign in</button>
+    <div class="authfoot">
+      <a href="#" id="authToggle" onclick="PAY.authToggle();return false">New here? Create an account</a>
+      <a href="#" id="authForgot" onclick="PAY.authForgot();return false">Forgot password?</a>
+    </div>
+    <button class="close" onclick="PAY.hideAuth()">Cancel</button>
+  </div>
+</div>
+
+<!-- account modal (shown when signed in / entitled) -->
+<div class="modal" id="account">
+  <div class="sheet">
+    <h3>Your pass</h3>
+    <div class="acct">
+      <div class="arow"><span>Plan</span><b id="acctPlan">—</b></div>
+      <div class="arow"><span>Status</span><b id="acctStatus">—</b></div>
+      <div class="arow"><span>Expires</span><b id="acctExpiry">—</b></div>
+      <div class="arow"><span>Signed in as</span><b id="acctEmail">—</b></div>
+    </div>
+    <button class="authbtn" id="acctSetpw" style="display:none" onclick="PAY.openSetpw()">Set a password</button>
+    <button class="authbtn" id="acctBuy" style="display:none" onclick="PAY.closeAccount();PAY.show()">Get a pass</button>
+    <button class="close" onclick="PAY.closeAccount()">Done</button>
+    <button class="danger" onclick="PAY.signout()">Sign out</button>
+  </div>
+</div>
+
+<!-- set-a-password modal (claim account after Stripe checkout) -->
+<div class="modal" id="setpw">
+  <div class="sheet">
+    <h3>Set a password 🔑</h3>
+    <p class="sub">So you can sign in on your other devices with this email:</p>
+    <input id="spwEmail" class="authin" type="email" readonly>
+    <div class="pwwrap">
+      <input id="spwPass" class="authin" type="password" placeholder="Create a password (8+ characters)" autocomplete="new-password">
+      <button type="button" class="pweye" aria-label="Show password" onclick="togglePw(this)">Show</button>
+    </div>
+    <div id="spwMsg" class="authmsg" style="display:none"></div>
+    <button class="authbtn" id="spwGo" onclick="PAY.setPassword()">Save password</button>
+    <button class="close" onclick="PAY.hideSetpw()">Skip for now</button>
+  </div>
+</div>
+
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script src="qr.js"></script>
+<script>
+/* ============================================================= CATALOG */
+const CATALOG = {
+  "Editor's Choice": [
+    ["Azizam","Ed Sheeran"],["Beautiful Things","Benson Boone"],["You Raise Me Up","Josh Groban"],
+    ["Ordinary","Alex Warren"],["Home","Michael Bublé"],["All My Life","Foo Fighters"],
+    ["Everlong","Foo Fighters"],["Bittersweet Symphony","The Verve"],["Back to Friends","sombr"],
+    ["I Gotta Feeling","The Black Eyed Peas"],["Stay","The Kid LAROI"],["One Dance","Drake"],
+    ["Sunflower","Post Malone"],["Mystical Magical","Benson Boone"],["Sweater Weather","The Neighbourhood"],
+    ["Blinding Lights","The Weeknd"],["Runaway","Aurora"],["Sign of the Times","Harry Styles"]
+  ],
+  "Pop": [
+    ["Shape of You","Ed Sheeran"],["Someone Like You","Adele"],["Rolling in the Deep","Adele"],
+    ["Bad Guy","Billie Eilish"],["Shake It Off","Taylor Swift"],["Blinding Lights","The Weeknd"],
+    ["Firework","Katy Perry"],["Poker Face","Lady Gaga"],["Uptown Funk","Bruno Mars"],
+    ["Just the Way You Are","Bruno Mars"],["Levitating","Dua Lipa"],["Happy","Pharrell Williams"],
+    ["Call Me Maybe","Carly Rae Jepsen"],["Umbrella","Rihanna"],["Wrecking Ball","Miley Cyrus"],
+    ["Since U Been Gone","Kelly Clarkson"],["Teenage Dream","Katy Perry"],["Perfect","Ed Sheeran"],
+    ["Love Story","Taylor Swift"],["Toxic","Britney Spears"]
+  ],
+  "Rock": [
+    ["Bohemian Rhapsody","Queen"],["Sweet Child O' Mine","Guns N' Roses"],["Livin' on a Prayer","Bon Jovi"],
+    ["Don't Stop Believin'","Journey"],["We Will Rock You","Queen"],["Hotel California","Eagles","OXYfvXKtErA"],
+    ["Wonderwall","Oasis"],["Highway to Hell","AC/DC"],["Back in Black","AC/DC"],
+    ["Born to Run","Bruce Springsteen"],["Africa","Toto"],["More Than a Feeling","Boston"],
+    ["Every Breath You Take","The Police"],["Sweet Home Alabama","Lynyrd Skynyrd"],["Barracuda","Heart"],
+    ["Dream On","Aerosmith"],["I Love Rock 'n' Roll","Joan Jett"],["Summer of '69","Bryan Adams"],
+    ["Paradise City","Guns N' Roses"],["November Rain","Guns N' Roses"]
+  ],
+  "Alternative Rock": [
+    ["Smells Like Teen Spirit","Nirvana"],["Creep","Radiohead"],["Mr. Brightside","The Killers"],
+    ["Zombie","The Cranberries"],["Under the Bridge","Red Hot Chili Peppers"],["Californication","Red Hot Chili Peppers"],
+    ["Boulevard of Broken Dreams","Green Day"],["Basket Case","Green Day"],["In the End","Linkin Park"],
+    ["Numb","Linkin Park"],["Seven Nation Army","The White Stripes"],["Sex on Fire","Kings of Leon"],
+    ["Take Me Out","Franz Ferdinand"],["Come as You Are","Nirvana"],["Black Hole Sun","Soundgarden"],
+    ["1979","The Smashing Pumpkins"],["Everlong","Foo Fighters"],["The Middle","Jimmy Eat World"],
+    ["Song 2","Blur"],["Bittersweet Symphony","The Verve"]
+  ],
+  "Retro 80s": [
+    ["Take On Me","a-ha"],["Sweet Dreams (Are Made of This)","Eurythmics"],["Billie Jean","Michael Jackson"],
+    ["Girls Just Want to Have Fun","Cyndi Lauper"],["Wake Me Up Before You Go-Go","Wham!"],["Livin' on a Prayer","Bon Jovi"],
+    ["Don't Stop Believin'","Journey"],["Every Breath You Take","The Police"],["Total Eclipse of the Heart","Bonnie Tyler"],
+    ["Time After Time","Cyndi Lauper"],["Careless Whisper","George Michael"],["Africa","Toto"],
+    ["I Wanna Dance with Somebody","Whitney Houston"],["Purple Rain","Prince"],["Like a Prayer","Madonna"],
+    ["Material Girl","Madonna"],["Jump","Van Halen"],["Never Gonna Give You Up","Rick Astley"],
+    ["Don't You (Forget About Me)","Simple Minds"],["Faith","George Michael"]
+  ],
+  "Oldies 60s & 70s": [
+    ["Can't Help Falling in Love","Elvis Presley"],["Sweet Caroline","Neil Diamond"],["Stand by Me","Ben E. King"],
+    ["My Girl","The Temptations"],["I Want to Hold Your Hand","The Beatles"],["Hey Jude","The Beatles"],
+    ["Let It Be","The Beatles"],["(Sittin' On) The Dock of the Bay","Otis Redding"],["Respect","Aretha Franklin"],
+    ["Brown Eyed Girl","Van Morrison"],["Bridge Over Troubled Water","Simon & Garfunkel"],["Dancing Queen","ABBA"],
+    ["Mamma Mia","ABBA"],["I Will Survive","Gloria Gaynor"],["Piano Man","Billy Joel"],
+    ["American Pie","Don McLean"],["Take It Easy","Eagles"],["What's Going On","Marvin Gaye"],
+    ["You've Got a Friend","Carole King"],["Y.M.C.A.","Village People"]
+  ],
+  "R&B & Soul": [
+    ["I Will Always Love You","Whitney Houston"],["No Scrubs","TLC"],["Ain't No Mountain High Enough","Marvin Gaye"],
+    ["Superstition","Stevie Wonder"],["I Heard It Through the Grapevine","Marvin Gaye"],["Killing Me Softly","Roberta Flack"],
+    ["Halo","Beyoncé"],["Crazy in Love","Beyoncé"],["Ordinary People","John Legend"],
+    ["Let's Get It On","Marvin Gaye"],["Kiss","Prince"],["Signed, Sealed, Delivered","Stevie Wonder"],
+    ["I Say a Little Prayer","Aretha Franklin"],["Georgia on My Mind","Ray Charles"],["Hit the Road Jack","Ray Charles"],
+    ["End of the Road","Boyz II Men"],["Waterfalls","TLC"],["We Belong Together","Mariah Carey"],
+    ["Rehab","Amy Winehouse"],["Valerie","Amy Winehouse"]
+  ],
+  "International": [
+    ["Waka Waka","Shakira"],["Sukiyaki","Kyu Sakamoto"],["Nour El Ein","Amr Diab"],
+    ["Jerusalema","Master KG"],["Bésame Mucho","Andrea Bocelli"],["La Javanaise","Serge Gainsbourg"],
+    ["Dernière Danse","Indila"],["Bella Ciao","La Casa de Papel"],["Chaiyya Chaiyya","Sukhwinder Singh"],
+    ["Sarà Perché Ti Amo","Ricchi e Poveri"],["Volare","Gipsy Kings"],["99 Luftballons","Nena"],
+    ["Major Tom","Peter Schilling"],["Hips Don't Lie","Shakira"],["Bailando","Enrique Iglesias"],
+    ["Alors on Danse","Stromae"],["DDU-DU DDU-DU","BLACKPINK"],["Dragostea Din Tei","O-Zone"],
+    ["Made in Romania","Ionut Cercel"],["Prisencolinensinainciusol","Adriano Celentano"]
+  ],
+  "Popular Meme Songs": [
+    ["7th Element","Vitas"],["PPAP (Pen Pineapple Apple Pen)","Pikotaro"],["Axel F","Crazy Frog"],
+    ["Gut Genug","Kitschkrieg"],["Dragostea Din Tei","O-Zone"],["Blue","yung kai"],
+    ["The Fox (What Does the Fox Say)","Ylvis"],["Tequila","The Champs"],["Dame Un Grrr","Fantomel"],
+    ["All Star","Smash Mouth"],["Mundian To Bach Ke","Panjabi MC"],["Never Gonna Give You Up","Rick Astley"],
+    ["Trololo","Eduard Khil"],["Sandstorm","Darude"],["Chocolate Rain","Tay Zonday"],
+    ["Shooting Stars","Bag Raiders"],["Run Away (Epic Sax Guy)","SunStroke Project"],["What Is Love","Haddaway"],
+    ["Destiny","川子"],["Tokyo","Leateq"]
+  ]
+};
+
+const RECENT_KEY = "imicobo.recent.v1";
+const IDCACHE_KEY = "imicobo.idcache.v1";
+const $ = s => document.querySelector(s);
+function load(k,d){ try{ const v=JSON.parse(localStorage.getItem(k)); return v==null?d:v }catch(_){ return d } }
+function store(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)) }catch(_){} }
+const ARTCACHE_KEY = "imicobo.art.v1";
+const idCache = load(IDCACHE_KEY, {});
+const artCache = load(ARTCACHE_KEY, {});
+const key = s => (s.t+"|"+s.a).toLowerCase();
+const queryOf = s => `${s.t} ${s.a}`.trim();
+const ytimg = id => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
+function esc(x){ return (x||"").replace(/[&<>"]/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m])); }
+
+/* ---- recent ---- */
+function getRecent(){ return load(RECENT_KEY, []); }
+function pushRecent(song){
+  let r = getRecent().filter(s => key(s) !== key(song));
+  r.unshift({t:song.t, a:song.a}); r = r.slice(0,20);
+  store(RECENT_KEY, r); renderRecent();
+}
+
+/* ============================================================= RENDER */
+function render(){
+  const main = $("#main");
+  main.innerHTML = "";
+  main.appendChild(rowEl("recent", "▶ Recently sung", []));
+  for(const [genre, songs] of Object.entries(CATALOG))
+    main.appendChild(rowEl(genre, genre, songs.map(x=>({t:x[0], a:x[1], id:x[2]}))));
+  renderRecent();
+}
+function rowEl(id, title, songs){
+  const row = document.createElement("section");
+  row.className = "row"; row.dataset.row = id;
+  const h = document.createElement("h2");
+  h.textContent = title;
+  row.appendChild(h);
+  const track = document.createElement("div");
+  track.className = "track";
+  songs.forEach(s => track.appendChild(cardEl(s)));
+  row.appendChild(track);
+  return row;
+}
+function cardEl(s, withThumb){
+  const c = document.createElement("div");
+  c.className = "card";
+  c.innerHTML = `<div class="thumb"><span class="play">▶</span></div>
+    <div class="meta"><div class="t">${esc(s.t)}</div><div class="a">${esc(s.a||"")}</div></div>`;
+  c.onclick = () => play(s);
+  const thumb = c.querySelector(".thumb");
+  // 1) instant colourful cover so a card is NEVER blank/black
+  setCover(thumb, placeholderCover(s));
+  // 2) upgrade to a real cover if we already know one, else lazy-load it
+  const preset = (withThumb && s.thumb) ? s.thumb
+               : (artCache[key(s)] || (idCache[key(s)] ? ytimg(idCache[key(s)]) : null));
+  if(preset){ loadCover(thumb, preset); }
+  else { c._song = s; c._thumb = thumb; artObserver.observe(c); }
+  return c;
+}
+/* the always-present <img> in a card thumb */
+function setCover(thumb, url){
+  let img = thumb.querySelector("img.cover");
+  if(!img){ img = new Image(); img.className = "cover"; img.alt = ""; thumb.prepend(img); }
+  img.src = url;
+}
+/* swap in a real cover ONLY if it actually loads (keeps the placeholder otherwise) */
+function loadCover(thumb, url){
+  if(!url) return;
+  const test = new Image();
+  test.onload = () => setCover(thumb, url);
+  test.src = url;
+}
+/* a locally-generated gradient cover — no network, works even offline */
+function hashStr(x){ let h=0; x=x||""; for(let i=0;i<x.length;i++) h=(h*31+x.charCodeAt(i))|0; return Math.abs(h); }
+function placeholderCover(s){
+  const hue = hashStr(s.t || s.a || "x") % 360;
+  const c1 = `hsl(${hue} 48% 34%)`, c2 = `hsl(${(hue+55)%360} 58% 16%)`;
+  let ch = ((s.t || "♪").trim()[0] || "♪").toUpperCase();
+  ch = ch.replace(/[&<>"]/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300">`
+    + `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">`
+    + `<stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs>`
+    + `<rect width="300" height="300" fill="url(#g)"/>`
+    + `<text x="150" y="158" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" `
+    + `font-size="150" font-weight="800" fill="rgba(255,255,255,.88)">${ch}</text></svg>`;
+  return "data:image/svg+xml," + encodeURIComponent(svg);
+}
+/* Lazy-load real album covers as cards scroll into view — free (iTunes),
+   no YouTube quota, cached in the browser so it happens once per song. */
+const artObserver = new IntersectionObserver((entries) => {
+  entries.forEach(en => {
+    if(!en.isIntersecting) return;
+    const c = en.target; artObserver.unobserve(c);
+    const s = c._song;
+    fetchArt(s).then(url => {
+      if(url){ artCache[key(s)] = url; store(ARTCACHE_KEY, artCache); loadCover(c._thumb, url); }
+      else { const vid = idCache[key(s)]; if(vid) loadCover(c._thumb, ytimg(vid)); }
+    });
+  });
+}, { rootMargin: "300px" });
+async function fetchArt(s){
+  try{
+    const d = await (await fetch(`/art?t=${encodeURIComponent(s.t)}&a=${encodeURIComponent(s.a||"")}`)).json();
+    return d.url || null;
+  }catch(_){ return null; }
+}
+function renderRecent(){
+  const row = document.querySelector('[data-row="recent"]');
+  if(!row) return;
+  const r = getRecent();
+  row.style.display = r.length ? "" : "none";
+  const track = row.querySelector(".track");
+  track.innerHTML = "";
+  r.forEach(s => track.appendChild(cardEl(s)));
+}
+
+/* ============================================================= PLAY */
+let player=null, ytReady=false, pendingId=null;
+function onYouTubeIframeAPIReady(){ ytReady=true; if(pendingId){ const id=pendingId; pendingId=null; startPlayer(id);} }
+
+async function play(song){
+  if(!(await PAY.gate())) return;      // free-song limit / entitlement check
+  const q = queryOf(song);
+  pushRecent(song);
+  openOverlay(song.t + (song.a? " — "+song.a : ""));
+  const cached = song.id || idCache[key(song)];   // song.id = pinned video from the catalog
+  if(cached){
+    if(song.id){ idCache[key(song)] = song.id; store(IDCACHE_KEY, idCache); }
+    startPlayer(cached); return;
+  }
+  $("#playerLoading").style.display = "grid";
+  try{
+    const d = await (await fetch("/resolve?q=" + encodeURIComponent(q))).json();
+    if(d.nokey){ closePlayer(); return openOnYouTube(q, "Add a free YouTube key for in-app play — opening YouTube for now."); }
+    if(d.id){ idCache[key(song)] = d.id; store(IDCACHE_KEY, idCache); startPlayer(d.id); }
+    else { closePlayer(); openOnYouTube(q, "Couldn't find that one in-app — opening YouTube search."); }
+  }catch(e){ closePlayer(); openOnYouTube(q, "Backend offline — opening YouTube search."); }
+}
+function startPlayer(id){
+  $("#playerLoading").style.display = "none";
+  if(!ytReady){ pendingId=id; return; }
+  if(player){ try{ player.loadVideoById(id); return; }catch(_){ } }
+  player = new YT.Player("ytplayer", {
+    videoId:id,
+    playerVars:{autoplay:1, rel:0, modestbranding:1, playsinline:1},
+    events:{
+      onReady: e=>e.target.playVideo(),
+      onError: ()=>{ const t=$("#nowTitle").textContent.replace(" — "," ");
+        closePlayer(); openOnYouTube(t, "This video can't be embedded — opening it on YouTube."); }
+    }
+  });
+}
+function openOverlay(title){ $("#nowTitle").textContent = title; $("#overlay").classList.add("show"); }
+function closePlayer(){ $("#overlay").classList.remove("show"); try{ player && player.stopVideo && player.stopVideo(); }catch(_){}
+  try{ if(typeof PAY!=='undefined') PAY.enforce(); }catch(_){} }   // free songs used up → mute phones now the song's done
+function openOnYouTube(q, msg){
+  if(msg) toast(msg);
+  window.open("https://www.youtube.com/results?search_query=" + encodeURIComponent(q + " karaoke"), "_blank", "noopener");
+}
+
+/* ============================================================= SEARCH */
+async function doSearch(ev){
+  ev.preventDefault();
+  const q = $("#q").value.trim(); if(!q) return false;
+  const main = $("#main");
+  let row = document.querySelector('[data-row="results"]');
+  if(!row){ row = rowEl("results", "", []); main.prepend(row); }
+  row.querySelector("h2").innerHTML = `Results for “${esc(q)}” <span class="count">searching…</span>`;
+  row.querySelector(".track").innerHTML = "";
+  window.scrollTo({top:0,behavior:"smooth"});
+  try{
+    const d = await (await fetch("/search?q=" + encodeURIComponent(q))).json();
+    if(d.nokey){ row.remove(); openOnYouTube(q, "Search opens YouTube until a free key is added."); return false; }
+    const res = d.results || [];
+    row.querySelector("h2").innerHTML = `Results for “${esc(q)}” <span class="count">${res.length} found</span>`;
+    const track = row.querySelector(".track");
+    if(!res.length){ track.innerHTML = `<div class="empty">No karaoke videos found.</div>`; return false; }
+    res.forEach(v=>{
+      const s = {t:v.title, a:v.channel, id:v.id, thumb:v.thumb};
+      idCache[key(s)] = v.id;
+      const card = cardEl(s, true);
+      card.onclick = ()=>{ openOverlay(v.title); startPlayer(v.id); pushRecent({t:v.title,a:v.channel}); };
+      track.appendChild(card);
+    });
+    store(IDCACHE_KEY, idCache);
+  }catch(e){ row.remove(); openOnYouTube(q, "Backend offline — opening YouTube search."); }
+  return false;
+}
+
+/* ============================================================= UI bits */
+function goHome(){ const r=document.querySelector('[data-row="results"]'); r&&r.remove(); window.scrollTo({top:0,behavior:"smooth"}); }
+function openHelp(){ $("#help").classList.add("show"); }
+function closeHelp(){ $("#help").classList.remove("show"); }
+let toastT;
+function toast(m){ const el=$("#toast"); el.textContent=m; el.classList.add("show"); clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove("show"),3600); }
+function togglePw(btn){ const i=btn.parentElement.querySelector("input"); if(!i) return;
+  const show=i.type==="password"; i.type=show?"text":"password"; btn.textContent=show?"Hide":"Show";
+  btn.setAttribute("aria-label", show?"Hide password":"Show password"); }
+document.addEventListener("keydown", e=>{ if(e.key==="Escape"){ closePlayer(); closeHelp(); MIC.closeModal(); }});
+$("#overlay").addEventListener("click", e=>{ if(e.target.id==="overlay") closePlayer(); });
+$("#help").addEventListener("click", e=>{ if(e.target.id==="help") closeHelp(); });
+$("#pair").addEventListener("click", e=>{ if(e.target.id==="pair") MIC.closeModal(); });
+
+/* ============================================================= MIC RECEIVER
+   Turns THIS screen into the receiver for the iMicobo iPhone mic. Ported from
+   the standalone receiver — audio + effects + jitter-based quality — but the
+   quality now drives the slim status bar at the bottom of the page.          */
+const MIC = (() => {
+  const CFG={iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
+  const g = id => document.getElementById(id);
+  let myCode=null, poll=null, statsTimer=null, qrHost=location.host;
+  const mics = {};   // id -> {pc,name,gain,src,audio,muted,volume,jitter,live}
+
+  /* ─── DIAGNOSTICS: open the browser console (F12) on the screen to watch mic health.
+     Every ~1s it logs per-mic: connection state, whether the remote track is receiving
+     media (trackMuted=false means audio IS arriving), packets/sec, and input level.
+     Run imicDiag() in the console any time for a snapshot.                            */
+  const DBG = true;
+  const dlog = (...a)=>{ if(DBG) console.log('%c[iMicobo]','color:#5eead4;font-weight:700', ...a); };
+  window.imicDiag = () => {
+    const rows = Object.keys(mics).map(id=>{ const m=mics[id];
+      return { mic:id, name:m.name, conn:m.pc&&m.pc.connectionState, ice:m.pc&&m.pc.iceConnectionState,
+               trackMuted:m.track?m.track.muted:'(no track)', audioPaused:m.audio?m.audio.paused:'(no audio)',
+               pkts:m._pk, selfMuted:m.muted, live:m.live }; });
+    console.table(rows); console.log('AudioContext:', ctx?ctx.state:'(none)'); return rows;
+  };
+
+  // Free a dead/ghost mic: drop the relay slot too, so tick() won't re-handshake it.
+  function reap(id, why){
+    dlog('mic', id, 'REAP ('+why+') — freeing slot + removing');
+    try{ fetch(`/cancel?code=${myCode}&mic=${id}`,{method:'POST'}); }catch(_){}
+    removeMic(id);
+  }
+  let micLocked = false;   // true = free songs used up → all phones force-muted
+
+  /* ---- shared effects chain (ONE for the whole room) ----
+     each mic -> own gain -> mixBus -> EQ -> comp -> dry/reverb/echo -> out -> master -> speakers.
+     Per-mic volume/mute ride each mic's gain; reverb/echo/EQ are shared (last
+     phone to change them sets the room vibe) — cheapest and lowest-latency. */
+  let ctx=null, chain=null, eqActive=false, wetActive=false, dryTarget=1;
+  function buildChain(){
+    ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
+    const mixBus=ctx.createGain(), inputGain=ctx.createGain(),
+          bass=ctx.createBiquadFilter(), mid=ctx.createBiquadFilter(), treble=ctx.createBiquadFilter(),
+          comp=ctx.createDynamicsCompressor(), dry=ctx.createGain(),
+          reverbWet=ctx.createGain(), echoWet=ctx.createGain(), convolver=ctx.createConvolver(),
+          delay=ctx.createDelay(1.0), feedback=ctx.createGain(), out=ctx.createGain(), master=ctx.createGain();
+    bass.type='lowshelf'; bass.frequency.value=200;
+    mid.type='peaking'; mid.frequency.value=1200; mid.Q.value=0.9;
+    treble.type='highshelf'; treble.frequency.value=3500;
+    comp.threshold.value=-24; comp.knee.value=24; comp.ratio.value=3; comp.attack.value=0.005; comp.release.value=0.2;
+    convolver.buffer=impulse(1.8,2.0); delay.delayTime.value=0.22; feedback.gain.value=0.3;
+    delay.connect(feedback); feedback.connect(delay);
+    mixBus.connect(inputGain); inputGain.connect(bass); bass.connect(mid); mid.connect(treble); treble.connect(comp);
+    comp.connect(dry); dry.connect(out);
+    comp.connect(convolver); convolver.connect(reverbWet); reverbWet.connect(out);
+    comp.connect(delay); delay.connect(echoWet); echoWet.connect(out);
+    out.connect(master); master.connect(ctx.destination);
+    dry.gain.value=1; reverbWet.gain.value=0; echoWet.gain.value=0; out.gain.value=1; master.gain.value=0;
+    chain={mixBus,inputGain,bass,mid,treble,comp,dry,reverbWet,echoWet,convolver,delay,feedback,out,master};
+  }
+  function impulse(seconds,decay){
+    const rate=ctx.sampleRate, len=Math.max(1,Math.floor(rate*seconds)), buf=ctx.createBuffer(2,len,rate);
+    for(let ch=0;ch<2;ch++){ const d=buf.getChannelData(ch);
+      for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,decay); }
+    return buf;
+  }
+  function applyShared(p){
+    // Which kind of processing does the phone want?
+    //   wet = reverb / echo  -> can trail the live dry voice (no felt delay)
+    //   eq  = bass/mid/treble -> must colour the main signal (adds delay)
+    wetActive = (p.reverb>0.02) || (p.echo>0.02);
+    eqActive  = (p.bass!=null   && Math.abs(p.bass-0.5)>0.03)
+             || (p.mid!=null    && Math.abs(p.mid-0.5)>0.03)
+             || (p.treble!=null && Math.abs(p.treble-0.5)>0.03);
+    if(chain){
+      const t=ctx.currentTime, set=(pm,v)=>pm.setTargetAtTime(v,t,0.02);
+      if(p.reverb!=null) set(chain.reverbWet.gain,p.reverb*0.9);
+      if(p.echo!=null) set(chain.echoWet.gain,p.echo*0.6);
+      if(p.echoTime!=null) set(chain.delay.delayTime,0.08+p.echoTime*0.5);
+      if(p.echoFeed!=null) set(chain.feedback.gain,p.echoFeed*0.75);
+      if(p.bass!=null) set(chain.bass.gain,(p.bass-0.5)*24);
+      if(p.mid!=null) set(chain.mid.gain,(p.mid-0.5)*24);
+      if(p.treble!=null) set(chain.treble.gain,(p.treble-0.5)*24);
+      if(p.compress!=null) set(chain.comp.ratio,p.compress?4:1);
+      if(p.reverbSize!=null) chain.convolver.buffer=impulse(0.4+p.reverbSize*3.0,2.0);
+      const wet=(p.reverb??0)*0.9+(p.echo??0)*0.6;
+      dryTarget = Math.max(0.35, 1-wet*0.45);
+    }
+    setMode();
+  }
+  // Output mode for the whole room:
+  //   clean  - raw <audio> only (lowest latency)
+  //   hybrid - raw dry + reverb/echo trail via Web Audio (delay hides in the tail)
+  //   full   - everything through Web Audio (needed for EQ/tone)
+  function currentMode(){
+    if(!ctx || ctx.state!=='running' || !chain) return 'clean';
+    if(eqActive) return 'full';
+    if(wetActive) return 'hybrid';
+    return 'clean';
+  }
+  function setMode(){
+    const mode = currentMode();
+    if(chain){
+      chain.master.gain.value = (mode==='clean') ? 0 : 1;          // Web Audio silent when clean
+      chain.dry.gain.setTargetAtTime(mode==='full' ? dryTarget : 0, // in hybrid the <audio> IS the dry
+                                     ctx.currentTime, 0.02);
+    }
+    Object.values(mics).forEach(m=>applyLevel(m, mode));
+    if((eqActive||wetActive) && ctx && ctx.state!=='running') ctx.resume().then(setMode).catch(()=>{});
+  }
+  function kickAudio(){
+    if(ctx && ctx.state!=='running') ctx.resume().then(setMode).catch(()=>{});
+    Object.values(mics).forEach(m=>{ if(m.audio) m.audio.play().catch(()=>{}); });  // Safari: resume on gesture
+    setTimeout(refreshSoundGate, 200);
+  }
+  function unlockAudio(){ kickAudio(); }
+  ['click','keydown','touchstart','pointerdown'].forEach(ev=>document.addEventListener(ev,kickAudio));
+  // Returning from a popup/tab-switch (e.g. the Google sign-in window) can leave
+  // audio suspended — re-kick it when the page regains focus/visibility.
+  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) kickAudio(); });
+  window.addEventListener('focus', kickAudio);
+  // "Tap to enable sound" — browsers block audio until the screen gets a gesture.
+  function soundBlocked(){
+    if(ctx && ctx.state==='suspended') return true;
+    return Object.values(mics).some(m => m.audio && m.audio.paused);
+  }
+  function refreshSoundGate(){
+    const g=document.getElementById('soundGate'); if(!g) return;
+    g.classList.toggle('show', Object.keys(mics).length>0 && soundBlocked());
+  }
+  function enableSound(){ kickAudio(); setTimeout(refreshSoundGate, 250); }
+
+  /* ---- bottom status bar ---- */
+  function setBar(cls, html, stat){
+    const bar=g('micbar');
+    bar.className='micbar'+(cls?(' '+cls):'');
+    g('micText').innerHTML=html; g('micStat').textContent=stat||'';
+    const n=Object.values(mics).filter(m=>m.live).length;
+    g('micBtn').textContent = myCode ? (n ? `Singers (${n})` : 'Add singers') : 'Pair phone';
+    g('micBtn').onclick = pair;
+    g('micBtn').className = n ? '' : 'go';
+  }
+  function renderBar(){
+    const liveM=Object.values(mics).filter(m=>m.live);
+    if(!liveM.length){ setBar('', myCode?'Wireless mic: <b>waiting for a phone…</b>':'Wireless mic: <b>not connected</b>', myCode?('code '+myCode):''); return; }
+    const n=liveM.length, worst=Math.max(0,...liveM.map(m=>m.jitter||0));
+    const stat=`${n} mic${n>1?'s':''}` + (worst?`  ·  ${Math.round(worst)}ms`:'');
+    if(worst<=10) setBar('live',`🎤 <b>${n} singing</b> — solid connection`, stat);
+    else if(worst<=30) setBar('fair',`🎤 <b>${n} singing</b> — a little unsteady`, stat);
+    else setBar('poor',`🎤 <b>${n} singing</b> — weak Wi-Fi, try 5 GHz`, stat);
+  }
+
+  /* ---- room / pairing ---- */
+  async function ensureRoom(){
+    if(myCode) return;
+    const kept = localStorage.getItem('imicobo.screencode') || '';
+    const s = await (await fetch('/session'+(kept?`?code=${encodeURIComponent(kept)}`:''),{method:'POST'})).json();
+    // On a real domain (imicobo.com) the page's own host IS the reachable address.
+    // The relay's LAN IP is only useful when testing on localhost.
+    myCode=s.code; qrHost = /^(localhost|127\.|0\.0\.0\.0)/.test(location.hostname) ? (s.host||location.host) : location.host;
+    localStorage.setItem('imicobo.screencode', myCode);
+    poll=setInterval(tick,900); statsTimer=setInterval(updateStats,1000);
+  }
+  async function pair(){
+    // free songs used up → send them to the upgrade page instead of pairing
+    if(typeof PAY!=='undefined' && PAY.outOfFree && PAY.outOfFree()){ PAY.show(); return; }
+    openModal();
+    try{
+      await ensureRoom();
+      g('pairCode').textContent=myCode;
+      g('pairCode').classList.remove('wait');
+      try{ g('pairQR').innerHTML=QR.svg(`${location.origin}/j?c=${myCode}`,200); g('pairQR').classList.add('show'); }catch(_){}
+      try{ g('pairMicLink').href = '/mic.html?c=' + myCode; }catch(_){}
+      renderRoster();
+    }catch(e){ g('pairHint').textContent='Relay not reachable — is the server running?'; }
+  }
+
+  async function tick(){
+    if(!myCode) return;
+    let s; try{ s=await (await fetch(`/session?code=${myCode}`)).json(); }catch(_){ return; }
+    if(!s.active){ return; }
+    const live=new Set();
+    for(const m of (s.mics||[])){
+      live.add(m.id);
+      if(m.name && mics[m.id]) mics[m.id].name=m.name;
+      if(m.hasOffer && !mics[m.id]) startMic(m.id, m.name);
+    }
+    for(const id of Object.keys(mics)) if(!live.has(id)) removeMic(id);
+    renderRoster(); refreshSoundGate();
+  }
+
+  async function startMic(id, name){
+    const m={ pc:null, name:name||('Mic '+id), gain:null, src:null, audio:null,
+              muted:false, volume:0.5, jitter:null, live:false };
+    mics[id]=m;
+    const pc=new RTCPeerConnection(CFG); m.pc=pc;
+    pc.ondatachannel=e=>{ e.channel.onmessage=ev=>{
+      try{ const p=JSON.parse(ev.data);
+        if(p.muted!=null) m.muted=!!p.muted;
+        if(p.volume!=null) m.volume=p.volume;
+        applyLevel(m); applyShared(p); unlockAudio(); renderRoster();
+      }catch(_){}
+    };};
+    pc.ontrack=e=>attachMic(id,e.streams[0]);
+    pc.onconnectionstatechange=()=>{ const st=pc.connectionState;
+      dlog('mic',id,'connection:',st);
+      if(st==='connected'){ m.live=true; m.connectedAt=Date.now(); renderBar(); }
+      else if(st==='failed'){ reap(id,'connection failed'); } };
+    pc.oniceconnectionstatechange=()=>dlog('mic',id,'ice:',pc.iceConnectionState);
+    dlog('mic',id,'startMic — fetching offer');
+    try{
+      const d=await (await fetch(`/offer?code=${myCode}&mic=${id}`)).json();
+      if(!d.sdp){ removeMic(id); return; }
+      await pc.setRemoteDescription(JSON.parse(d.sdp));
+      const ans=await pc.createAnswer(); await pc.setLocalDescription(ans); await iceDone(pc);
+      await fetch(`/answer?code=${myCode}&mic=${id}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(pc.localDescription)});
+    }catch(e){ removeMic(id); }
+  }
+  function attachMic(id, stream){
+    const m=mics[id]; if(!m) return;
+    // Safari only reliably plays an IN-DOM, playsInline element — a detached
+    // new Audio() stays silent. Append a hidden one.
+    const a=document.createElement('audio');
+    a.autoplay=true; a.playsInline=true; a.muted=false; a.style.display='none';
+    document.body.appendChild(a);
+    a.srcObject=stream; m.audio=a;
+    const tryPlay=()=>{ a.play().then(refreshSoundGate).catch(refreshSoundGate); };
+    tryPlay();
+    a.addEventListener('canplay', tryPlay);
+    const _tr=(stream.getAudioTracks&&stream.getAudioTracks()[0]);
+    m.track=_tr;
+    if(_tr){
+      dlog('mic',id,'track attached — muted(no media)=',_tr.muted,'enabled=',_tr.enabled,'state=',_tr.readyState);
+      _tr.onmute  =()=>dlog('mic',id,'track MUTED — media stopped arriving');
+      _tr.onunmute=()=>{ dlog('mic',id,'track UNMUTED — media flowing'); m._mutedSince=null; tryPlay(); refreshSoundGate(); };
+      _tr.addEventListener('unmute', tryPlay);
+    }
+    // Web Audio effects are optional — wrap so a Safari hiccup can't kill the raw voice.
+    try{
+      if(!ctx) buildChain();
+      const src=ctx.createMediaStreamSource(stream), gg=ctx.createGain();
+      src.connect(gg); gg.connect(chain.mixBus); m.src=src; m.gain=gg;
+    }catch(e){ /* no Web Audio here -> raw dry still plays live */ }
+    try{ const r=m.pc.getReceivers().find(x=>x.track&&x.track.kind==='audio');
+         if(r){ if('jitterBufferTarget' in r) r.jitterBufferTarget=0; if('playoutDelayHint' in r) r.playoutDelayHint=0; } }catch(_){}
+    applyLevel(m); setMode(); refreshSoundGate();
+  }
+  function applyLevel(m, mode){
+    if(mode===undefined) mode = currentMode();
+    const muted = m.muted || micLocked;         // global lock overrides per-mic
+    const v = muted ? 0 : m.volume*2;
+    // Web Audio send: off when clean/locked; carries wet (hybrid) or dry+wet (full)
+    if(m.gain && ctx) m.gain.gain.setTargetAtTime((mode==='clean' || micLocked) ? 0 : v, ctx.currentTime, 0.02);
+    // raw dry via <audio>: audible when clean or hybrid, muted in full or when locked
+    if(m.audio){
+      if(mode==='full'){ m.audio.muted = true; }
+      else { m.audio.muted = muted; m.audio.volume = Math.min(1, Math.max(0, m.volume*2)); }
+    }
+  }
+  function setLocked(on){
+    micLocked = !!on;
+    for(const id in mics) applyLevel(mics[id]);
+    try{ renderBar(); }catch(_){}
+  }
+  function removeMic(id){
+    const m=mics[id]; if(!m) return;
+    try{ m.pc && m.pc.close(); }catch(_){}
+    try{ m.src && m.src.disconnect(); m.gain && m.gain.disconnect(); }catch(_){}
+    if(m.audio){ m.audio.srcObject=null; m.audio.remove(); }
+    delete mics[id]; renderRoster(); renderBar(); refreshSoundGate();
+  }
+  function iceDone(pc){ return new Promise(res=>{
+    if(pc.iceGatheringState==='complete') return res();
+    const c=()=>{ if(pc.iceGatheringState==='complete'){ pc.removeEventListener('icegatheringstatechange',c); res(); } };
+    pc.addEventListener('icegatheringstatechange',c); setTimeout(res,4000);
+  });}
+
+  function qClass(j){ if(j==null) return ''; if(j<=10) return 'ok'; if(j<=30) return 'fair'; return 'poor'; }
+  function esc(x){ return (x||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+  function renderRoster(){
+    const box=g('pairRoster'); if(!box) return;
+    const ids=Object.keys(mics).sort((a,b)=>+a-+b); box.innerHTML='';
+    for(const id of ids){ const m=mics[id];
+      const row=document.createElement('div'); row.className='pmic'+(m.muted?' muted':'');
+      const q=qClass(m.jitter), st=m.live?(m.jitter!=null?`${Math.round(m.jitter)}ms`:'live'):'connecting…';
+      row.innerHTML=`<div class="who"><div class="nm">🎤 ${esc(m.name)}</div><div class="st ${q}">${st}</div></div>`;
+      const vol=document.createElement('input'); vol.type='range'; vol.min=0; vol.max=1; vol.step=0.01; vol.value=m.volume;
+      vol.oninput=()=>{ m.volume=+vol.value; applyLevel(m); };
+      const mute=document.createElement('button'); mute.className='mute'; mute.textContent=m.muted?'Unmute':'Mute';
+      mute.onclick=()=>{ m.muted=!m.muted; applyLevel(m); renderRoster(); };
+      row.appendChild(vol); row.appendChild(mute); box.appendChild(row);
+    }
+    const n=ids.length;
+    g('pairHint').textContent = n ? `${n} singer${n>1?'s':''} connected — scan again to add more (up to 6).`
+                                  : 'Waiting for the first phone to join…';
+    g('pairDisconnect').style.display = n ? 'block' : 'none';
+    renderBar();
+  }
+  async function updateStats(){
+    for(const id of Object.keys(mics)){ const m=mics[id];
+      if(!m.pc) continue;
+      try{ const r=m.pc.getReceivers().find(x=>x.track&&x.track.kind==='audio');
+           if(r){ if('jitterBufferTarget' in r) r.jitterBufferTarget=0; if('playoutDelayHint' in r) r.playoutDelayHint=0; }
+           const st=await m.pc.getStats(); let jit=null, pk=null, lvl=null;
+           st.forEach(s=>{ if(s.type==='inbound-rtp'&&s.kind==='audio'){ if(s.jitter!=null)jit=s.jitter*1000; if(s.packetsReceived!=null)pk=s.packetsReceived; if(s.audioLevel!=null)lvl=s.audioLevel; }
+                           if(s.type==='track'&&s.audioLevel!=null)lvl=s.audioLevel; });
+           m.jitter=jit;
+           const dpk = (pk!=null && m._pk!=null) ? pk-m._pk : null; m._pk=pk;
+           const tmuted = m.track ? m.track.muted : null;
+           dlog('mic',id,'conn='+m.pc.connectionState,'trackMuted='+tmuted,
+                'pkts/s='+(dpk==null?'…':dpk),'level='+(lvl==null?'…':lvl.toFixed(3)),
+                'jitter='+(jit==null?'…':Math.round(jit)+'ms'));
+           // Dead-connection reaper: connected, but the remote track has been
+           // receiving NO media for 8s straight (the "live but silent" ghost).
+           if(m.pc.connectionState==='connected'){
+             if(tmuted===true){ m._mutedSince = m._mutedSince || Date.now(); }
+             else { m._mutedSince = null; }
+             if(m._mutedSince && Date.now()-m._mutedSince > 8000){ reap(id,'no media for 8s'); }
+           }
+      }catch(e){ dlog('mic',id,'stats error',e); }
+    }
+    renderRoster();
+  }
+
+  /* ---- teardown ---- */
+  function disconnect(){ disconnectAll(); }
+  function disconnectAll(){
+    for(const id of Object.keys(mics)) removeMic(id);
+    if(myCode) fetch(`/cancel?code=${myCode}`,{method:'POST'}).catch(()=>{});
+    clearInterval(poll); clearInterval(statsTimer); poll=statsTimer=null;
+    myCode=null; localStorage.removeItem('imicobo.screencode');
+    closeModal(); setBar('','Wireless mic: <b>not connected</b>');
+  }
+
+  /* ---- modal: Done only HIDES it; the room + singers stay live ---- */
+  function openModal(){ g('pair').classList.add('show'); }
+  function closeModal(){ g('pair').classList.remove('show'); }
+
+  return { pair, disconnect, disconnectAll, closeModal, setLocked };
+})();
+
+/* ============================================================= PAYWALL */
+const PAY = (() => {
+  const g = id => document.getElementById(id);
+  const FREE_KEY = "imb.free";
+  let me = { entitled:false, until:0, email:null, free_songs:5 };
+  let expTimer = null;
+
+  async function refresh(){
+    try{ me = await (await fetch("/api/me", {credentials:"same-origin"})).json(); }
+    catch(_){ me = { entitled:false, until:0, email:null, free_songs:5 }; }
+    render(); initGoogle(); enforce();
+    // auto-flip at expiry (no reload needed) for near-term passes like the Day Pass
+    if(expTimer){ clearTimeout(expTimer); expTimer = null; }
+    if(me.entitled && me.until){
+      const ms = (me.until - nowSec())*1000 + 1500;
+      if(ms > 0 && ms < 25*3600*1000) expTimer = setTimeout(refresh, ms);
+    }
+    return me;
+  }
+
+  /* ---- Google Sign-In (ID-token flow) ---- */
+  let gReady = false;
+  function initGoogle(tries){
+    if(gReady || !me.google_client_id) return;
+    if(!(window.google && google.accounts && google.accounts.id)){
+      if((tries||0) < 40) return void setTimeout(()=>initGoogle((tries||0)+1), 150);
+      return;   // GIS script blocked/failed — buying still works
+    }
+    try{
+      google.accounts.id.initialize({ client_id: me.google_client_id, callback: onCred, auto_select:false });
+      const el = g("gbtn");
+      if(el){ el.innerHTML=""; google.accounts.id.renderButton(el,
+        { theme:"filled_black", size:"large", shape:"pill", text:"signin_with", width:260 }); }
+      gReady = true;
+    }catch(_){}
+  }
+  async function onCred(resp){
+    if(!resp || !resp.credential) return;
+    try{
+      const r = await (await fetch("/api/auth/google", {
+        method:"POST", credentials:"same-origin",
+        headers:{ "Content-Type":"application/json" },
+        body: JSON.stringify({ credential: resp.credential })
+      })).json();
+      if(!r.ok){ toast("Sign-in didn't work — try again."); return; }
+      await refresh();
+      hideAuth(); hide();
+      if(me.entitled){ toast("🎉 Pass restored — sing away!"); }
+      else { toast("Signed in. Grab a pass to go unlimited."); }
+    }catch(_){ toast("Sign-in didn't work — try again."); }
+  }
+  async function signout(){
+    try{ await fetch("/api/logout", { method:"POST", credentials:"same-origin" }); }catch(_){}
+    closeAccount(); hide(); hideAuth();
+    await refresh();
+    toast("Signed out.");
+  }
+
+  /* ---- email + password ---- */
+  let authMode = "signin";           // or "signup"
+  function authMsg(t, cls){ const m=g("authMsg"); if(!m) return;
+    m.textContent=t||""; m.className="authmsg"+(cls?" "+cls:""); m.style.display=t?"block":"none"; }
+  function applyAuthMode(){
+    const signup = authMode==="signup";
+    g("authTitle").textContent = signup ? "Create your account" : "Sign in";
+    g("authSub").textContent   = signup
+      ? "Create an account so your pass works on any device."
+      : "Sign in to unlock your pass on any device.";
+    g("authGo").textContent     = signup ? "Create account" : "Sign in";
+    g("authToggle").textContent = signup ? "Have an account? Sign in" : "New here? Create an account";
+    g("authForgot").style.display = signup ? "none" : "inline";
+    g("authPass").setAttribute("autocomplete", signup ? "new-password" : "current-password");
+  }
+  function authToggle(){
+    authMode = (authMode==="signin") ? "signup" : "signin";
+    applyAuthMode(); authMsg("");
+  }
+  async function authSubmit(){
+    const email = (g("authEmail").value||"").trim();
+    const pw = g("authPass").value||"";
+    if(!email || !pw){ return authMsg("Enter your email and password.", "err"); }
+    const consent = !!(g("consentChk") && g("consentChk").checked);
+    g("authGo").disabled = true; authMsg("Working…");
+    try{
+      const url = authMode==="signup" ? "/api/signup" : "/api/login";
+      const r = await (await fetch(url, { method:"POST", credentials:"same-origin",
+        headers:{ "Content-Type":"application/json" },
+        body: JSON.stringify({ email, password: pw, consent }) })).json();
+      if(r.ok && r.needs_verify){
+        authMsg("✓ " + (r.message || "Check your inbox to confirm your email."), "ok");
+      } else if(r.ok){
+        await refresh();
+        hideAuth(); hide();
+        if(me.entitled){ toast("🎉 Signed in — pass unlocked!"); }
+        else { toast("Signed in. Grab a pass to go unlimited."); }
+      } else if(r.error==="unverified"){
+        authMsg((r.message||"Confirm your email first.") + " ", "err");
+        offerResend(email);
+      } else {
+        authMsg(r.error || "That didn't work.", "err");
+      }
+    }catch(_){ authMsg("Couldn't reach the server — try again.", "err"); }
+    g("authGo").disabled = false;
+  }
+  function offerResend(email){
+    const m=g("authMsg"); if(!m) return;
+    const a=document.createElement("a"); a.href="#"; a.textContent="Resend link";
+    a.style.color="var(--accent)";
+    a.onclick=async(e)=>{ e.preventDefault();
+      try{ await fetch("/api/resend",{method:"POST",credentials:"same-origin",
+        headers:{"Content-Type":"application/json"},body:JSON.stringify({email})}); }catch(_){}
+      authMsg("New confirmation link sent.", "ok"); };
+    m.appendChild(a);
+  }
+  async function authForgot(){
+    const email = (g("authEmail").value||"").trim();
+    if(!email){ return authMsg("Type your email above first, then tap Forgot password.", "err"); }
+    authMsg("Working…");
+    try{
+      const r = await (await fetch("/api/forgot", { method:"POST", credentials:"same-origin",
+        headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ email }) })).json();
+      authMsg(r.message || "If that email has an account, we sent a reset link.", "ok");
+    }catch(_){ authMsg("Couldn't reach the server — try again.", "err"); }
+  }
+  // free count now lives on the SERVER (per IP / per account) — /api/me reports it,
+  // so incognito or a new browser can't reset it.
+  function remaining(){ return (me.free_remaining != null) ? me.free_remaining : (me.free_songs || 5); }
+
+  function nowSec(){ return Date.now()/1000; }
+  // entitled AND not past expiry — so an expired pass stops counting immediately,
+  // even if the page has been open since before it lapsed.
+  function active(){ return !!me.entitled && (!me.until || me.until > nowSec()); }
+  function outOfFree(){ return !active() && remaining() <= 0; }
+  function enforce(){ try{ if(typeof MIC!=='undefined' && MIC.setLocked) MIC.setLocked(outOfFree()); }catch(_){} }
+
+  // called before every song; the server decides and counts
+  async function gate(){
+    if(me.entitled && me.until && me.until <= nowSec()) await refresh();  // pass lapsed → resync
+    if(active()) return true;              // valid pass → unlimited
+    try{
+      const r = await (await fetch("/api/play/consume", {method:"POST", credentials:"same-origin"})).json();
+      if(r.free_remaining != null) me.free_remaining = r.free_remaining;
+      if(r.entitled){ me.entitled = true; render(); return true; }
+      render();
+      if(!r.allowed){ show(); enforce(); return false; }
+      return true;
+    }catch(_){
+      return true;   // network hiccup → fail open rather than block a legit singer
+    }
+  }
+
+  function fmtUntil(ts){
+    try{ return new Date(ts*1000).toLocaleDateString(undefined,{month:"short",day:"numeric"}); }
+    catch(_){ return ""; }
+  }
+  function fmtFull(ts){
+    try{ return new Date(ts*1000).toLocaleString(undefined,
+      {month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"}); }
+    catch(_){ return ""; }
+  }
+  function render(){
+    // account / sign-in button
+    const a = g("authBtn");
+    if(a){
+      if(me.email){ a.textContent = "👤 Account"; a.classList.add("pro"); a.onclick = account; a.title = me.email; }
+      else { a.textContent = "Sign in"; a.classList.remove("pro"); a.onclick = openAuth; a.title = ""; }
+    }
+    // upgrade button — only shown when there's something to buy
+    const btn = g("upgradeBtn"); if(!btn) return;
+    if(active()){
+      btn.style.display = "none";
+    } else {
+      btn.style.display = "";
+      const r = remaining();
+      btn.textContent = r > 0 ? ("Upgrade · " + r + " free left") : "Upgrade";
+      btn.onclick = show;
+      btn.title = "";
+    }
+  }
+  function open(){ if(active()) account(); else show(); }
+  function account(){
+    const on = active();
+    g("acctPlan").textContent   = me.plan_label || "—";
+    g("acctStatus").textContent = on ? "Active" : (me.until ? "Expired" : "No active pass");
+    g("acctExpiry").textContent = me.until ? fmtFull(me.until) : "—";
+    g("acctEmail").textContent  = me.email || "—";
+    const buy = g("acctBuy"); if(buy) buy.style.display = on ? "none" : "block";
+    const sp = g("acctSetpw"); if(sp) sp.style.display = me.has_password ? "none" : "block";
+    g("account").classList.add("show");
+  }
+  function closeAccount(){ g("account").classList.remove("show"); }
+
+  // set-a-password (claim account after checkout, or add email login to a Google account)
+  function openSetpw(){
+    if(!me.email) return;
+    closeAccount();
+    g("spwEmail").value = me.email;
+    const pw = g("spwPass"); if(pw) pw.value = "";
+    spwMsg("");
+    g("setpw").classList.add("show");
+  }
+  function hideSetpw(){ g("setpw").classList.remove("show"); }
+  function spwMsg(t, cls){ const m=g("spwMsg"); if(!m) return;
+    m.textContent=t||""; m.className="authmsg"+(cls?" "+cls:""); m.style.display=t?"block":"none"; }
+  async function setPassword(){
+    const pw = g("spwPass").value || "";
+    if(pw.length < 8){ return spwMsg("Password must be at least 8 characters.", "err"); }
+    g("spwGo").disabled = true; spwMsg("Saving…");
+    try{
+      const r = await (await fetch("/api/set-password", { method:"POST", credentials:"same-origin",
+        headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ password: pw }) })).json();
+      if(r.ok){ await refresh(); hideSetpw(); toast("✓ Password set — you can sign in on any device now."); }
+      else { spwMsg(r.error || "Couldn't save password.", "err"); g("spwGo").disabled = false; }
+    }catch(_){ spwMsg("Couldn't reach the server — try again.", "err"); g("spwGo").disabled = false; }
+  }
+
+  // paywall = passes only
+  function show(){
+    if(active()) return;               // nothing to sell
+    const r = remaining();
+    g("paySub").textContent = r > 0
+      ? ("You have " + r + " free song" + (r===1?"":"s") + " left today. Go unlimited — up to 6 mics at once.")
+      : "You've used your 5 free songs for today 🎤  Come back tomorrow for more free singing — or upgrade now for unlimited.";
+    const tn = g("payTest");
+    if(tn) tn.style.display = (me.stripe_mode === "test") ? "block" : "none";
+    g("paywall").classList.add("show");
+    if(outOfFree()) enforce();          // mute the phones while they're out
+  }
+  function hide(){ g("paywall").classList.remove("show"); }
+
+  // auth = sign in / create account
+  function openAuth(){
+    if(me.email){ account(); return; }     // already signed in → show account instead
+    hide();                                 // close paywall if it was open
+    authMode = "signin"; applyAuthMode(); authMsg("");
+    const em = g("authEmail"), pw = g("authPass");
+    if(em) em.value = ""; if(pw) pw.value = "";
+    g("auth").classList.add("show");
+    initGoogle();
+  }
+  function hideAuth(){ g("auth").classList.remove("show"); }
+
+  async function buy(plan){
+    const consent = !!(g("consentChk") && g("consentChk").checked);
+    try{
+      const r = await (await fetch("/api/checkout", {
+        method:"POST", credentials:"same-origin",
+        headers:{ "Content-Type":"application/json" },
+        body: JSON.stringify({ plan, consent })
+      })).json();
+      if(r.url){ location.href = r.url; }
+      else { toast(r.error || "Checkout isn't available right now."); }
+    }catch(_){ toast("Checkout isn't available right now."); }
+  }
+
+  function initParams(){
+    const p = new URLSearchParams(location.search);
+    if(p.get("welcome")){
+      toast("🎉 You're in — sing all you want!");
+      history.replaceState({}, "", "/");
+      if(me.email && !me.has_password) setTimeout(openSetpw, 700);   // offer to claim the account
+    }
+    else if(p.get("verified")){ toast("✓ Email confirmed — you're signed in!"); history.replaceState({}, "", "/"); }
+    else if(p.get("reset")){ toast("✓ Password updated — you're signed in!"); history.replaceState({}, "", "/"); }
+    else if(p.get("verify") === "bad"){ toast("That confirmation link was invalid or expired."); history.replaceState({}, "", "/"); }
+    else if(p.get("checkout") === "cancel"){ history.replaceState({}, "", "/"); }
+    else if(p.get("checkout")){ toast("Checkout didn't complete."); history.replaceState({}, "", "/"); }
+  }
+
+  refresh().then(initParams);
+  return { gate, show, open, hide, buy, refresh, remaining, signout, account, closeAccount,
+           openAuth, hideAuth, authSubmit, authToggle, authForgot,
+           openSetpw, hideSetpw, setPassword, outOfFree, enforce, active };
+})();
+
+render();
+</script>
+<script src="https://www.youtube.com/iframe_api"></script>
+</body>
+</html>
