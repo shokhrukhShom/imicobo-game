@@ -59,7 +59,18 @@
   .pairClose:hover{color:var(--ink)}
 
   .lead{color:var(--dim);font-size:14.5px;margin:16px 2px 16px}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+  .tab{background:var(--panel2);border:1px solid var(--line);color:var(--dim);border-radius:999px;padding:7px 15px;font-size:13px;font-weight:700;cursor:pointer}
+  .tab:hover{color:var(--ink)}
+  .tab.on{background:var(--accent);color:#06231f;border-color:var(--accent)}
+  .tab .n{opacity:.7;font-weight:600;margin-left:5px}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+  /* difficulty badge on the cover */
+  .song .diff{position:absolute;top:10px;left:10px;z-index:3;font-size:11px;font-weight:800;letter-spacing:.4px;
+    padding:3px 10px;border-radius:999px;backdrop-filter:blur(4px);text-transform:uppercase}
+  .song .diff.easy{background:rgba(74,222,128,.22);color:#4ade80;border:1px solid rgba(74,222,128,.55)}
+  .song .diff.medium{background:rgba(252,211,77,.2);color:#fcd34d;border:1px solid rgba(252,211,77,.55)}
+  .song .diff.hard{background:rgba(248,113,113,.2);color:#f87171;border:1px solid rgba(248,113,113,.55)}
   /* full-bleed cover card with the title + buttons overlaid */
   .song{position:relative;height:200px;border:1px solid var(--line);border-radius:16px;overflow:hidden;cursor:pointer;
     background:#1b2230;transition:.16s}
@@ -218,6 +229,7 @@
 
   <div id="libraryPanel">
     <div class="lead">Pick a song to sing. Tap <b>▶</b> to preview.</div>
+    <div class="tabs" id="tabs"></div>
     <div class="grid" id="grid"></div>
     <div class="empty hidden" id="empty">No songs yet. Add a folder under <code>beta/songs/</code> with all four files.</div>
   </div>
@@ -378,13 +390,27 @@ function coverFallback(img,dir){ const t=img.dataset.t||'';   // try .jpeg → .
   if(!t.includes('jpg')){ img.dataset.t=t+'jpg'; img.src=dir+'cover.jpg'; return; }
   if(!t.includes('png')){ img.dataset.t=t+'png'; img.src=dir+'cover.png'; return; }
   const art=img.parentNode; if(art){ art.textContent='🎵'; } }
+let curFilter='all';
 async function loadLibrary(){
   try{ SONGS=(await (await fetch('/api/beta/songs',{cache:'no-store'})).json()).songs||[]; }catch(e){ SONGS=[]; }
+  renderTabs(); renderGrid();
+}
+function renderTabs(){
+  const order=['all','easy','medium','hard'], labels={all:'All',easy:'Easy',medium:'Medium',hard:'Hard'};
+  const c={all:SONGS.length,easy:0,medium:0,hard:0};
+  SONGS.forEach(s=>{ const d=s.difficulty||'medium'; if(c[d]!=null) c[d]++; });
+  const el=$('tabs'); if(!el) return;
+  el.innerHTML=order.map(k=>`<button class="tab${k===curFilter?' on':''}" onclick="setFilter('${k}')">${labels[k]}<span class="n">${c[k]}</span></button>`).join('');
+}
+function setFilter(k){ curFilter=k; renderTabs(); renderGrid(); }
+function renderGrid(){
   const grid=$('grid'); grid.innerHTML='';
-  if(!SONGS.length){ $('empty').classList.remove('hidden'); return; } $('empty').classList.add('hidden');
-  SONGS.forEach(s=>{ const el=document.createElement('div'); el.className='song';
+  const list = curFilter==='all' ? SONGS : SONGS.filter(s=>(s.difficulty||'medium')===curFilter);
+  $('empty').classList.toggle('hidden', list.length>0);
+  list.forEach(s=>{ const el=document.createElement('div'); el.className='song';
+    const d=s.difficulty||'medium';
     const art = s.cover ? `<div class="art"><img src="${esc(s.cover)}" alt="" onerror="this.parentNode.textContent='🎵'"></div>` : `<div class="art">🎵</div>`;
-    el.innerHTML=`${art}<div class="scrim"></div>
+    el.innerHTML=`${art}<div class="scrim"></div><span class="diff ${d}">${d}</span>
       <div class="info"><div class="nm">${esc(s.title)}</div>
       <div class="row"><button class="prev" data-id="${esc(s.id)}">▶ Preview</button><span class="play">Sing →</span></div></div>`;
     el.addEventListener('click',e=>{ if(e.target.closest('.prev')) return; openSong(s); });

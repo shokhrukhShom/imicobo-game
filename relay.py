@@ -423,6 +423,46 @@ BETA_FIXED = {"instrument": "backing.mp3", "original": "original.mp3",
 BETA_SUFFIXES = {"instrument": "-instrument.mp3", "original": "-original.mp3",
                  "pitch": "-pitch.json", "lyrics": "-lyrics.lrc"}
 
+def beta_difficulty(pmeta):
+    """Auto-rate a song easy/medium/hard from its vocal melody."""
+    import math
+    notes = pmeta.get("notes") if isinstance(pmeta, dict) else (pmeta if isinstance(pmeta, list) else None)
+    if not notes:
+        return "medium"
+    ms, durs, t0, t1 = [], [], None, None
+    for n in notes:
+        if not isinstance(n, dict):
+            continue
+        mi = n.get("midi", n.get("pitch"))
+        if mi is None:
+            continue
+        try:
+            mi = float(mi)
+        except Exception:
+            continue
+        if mi > 127:
+            mi = 69 + 12 * math.log2(mi / 440.0)
+        ms.append(mi)
+        t = n.get("t", n.get("time"))
+        du = n.get("dur", n.get("duration", 0)) or 0
+        durs.append(du)
+        if t is not None:
+            t0 = t if t0 is None else min(t0, t)
+            t1 = (t + du) if t1 is None else max(t1, t + du)
+    if not ms:
+        return "medium"
+    rng = max(ms) - min(ms)                                   # vocal range, semitones
+    span = (t1 - t0) if (t0 is not None and t1 and t1 > t0) else max(1, len(ms))
+    nps = len(ms) / span                                     # notes per second
+    avg = (sum(durs) / len(durs)) if durs else 0.5           # avg note length
+    hi = max(ms)                                             # highest note
+    score = 0
+    score += 2 if rng > 13 else 1 if rng > 7 else 0
+    score += 2 if nps > 2.3 else 1 if nps > 1.3 else 0
+    score += 1 if avg < 0.45 else 0
+    score += 1 if hi > 71 else 0                             # above B4 = harder to hit
+    return "hard" if score >= 4 else "medium" if score >= 2 else "easy"
+
 def beta_scan_songs():
     base = os.path.join(BETA_DIR, "songs")
     out = []
@@ -455,22 +495,34 @@ def beta_scan_songs():
                 title = tf.read().strip().splitlines()[0].strip() or None
         except Exception:
             pass
-        if not title:
-            try:
-                with open(os.path.join(d, fnames["pitch"]), "r", encoding="utf-8") as pf:
-                    meta = json.load(pf)
-                if isinstance(meta, dict):
-                    title = meta.get("song") or meta.get("title")
-            except Exception:
-                pass
+        # load the pitch melody once — used for the title fallback AND difficulty
+        pmeta = None
+        try:
+            with open(os.path.join(d, fnames["pitch"]), "r", encoding="utf-8") as pf:
+                pmeta = json.load(pf)
+        except Exception:
+            pmeta = None
+        if not title and isinstance(pmeta, dict):
+            title = pmeta.get("song") or pmeta.get("title")
         if not title:
             title = slug.replace("_", " ").replace("-", " ").strip().title()
+        # difficulty: optional difficulty.txt override (easy/medium/hard), else auto
+        difficulty = None
+        try:
+            with open(os.path.join(d, "difficulty.txt"), "r", encoding="utf-8") as df:
+                v = df.read().strip().lower()
+                if v in ("easy", "medium", "hard"):
+                    difficulty = v
+        except Exception:
+            pass
+        if not difficulty:
+            difficulty = beta_difficulty(pmeta)
         # cover: any image in the folder (prefer one literally named cover.*)
         imgs = [f for f in files if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp", ".gif"))]
         cover_file = next((f for f in imgs if os.path.splitext(f)[0].lower() == "cover"),
                           imgs[0] if imgs else None)
         cover = ("/" + "/".join(quote(x) for x in (BETA_DIR, "songs", slug, cover_file))) if cover_file else None
-        out.append({"id": slug, "title": title, "cover": cover,
+        out.append({"id": slug, "title": title, "cover": cover, "difficulty": difficulty,
                     "instrument": found["instrument"], "original": found["original"],
                     "pitch": found["pitch"], "lyrics": found["lyrics"]})
     return out
