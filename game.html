@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>iMicobo Karaoke — Singing Game</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="theme-color" content="#05070a">
 <style>
   :root{
@@ -311,7 +313,6 @@ async function boot(){
   }catch(e){ $('code').textContent='relay?'; }
   loadLibrary();                 // songs are browsable right away
   initBgVideo(); applyBg();      // start buffering the bg video; show glow until it can play smoothly
-  if(!anyLive()) openPair();     // prompt to connect only when no phone is paired
 }
 async function pollRoom(){
   if(!myCode) return; let s; try{ s=await (await fetch(`/session?code=${myCode}`)).json(); }catch(_){ return; }
@@ -342,7 +343,6 @@ function dropPlayer(id){ const i=players.findIndex(p=>p.id===id); if(i<0) return
   try{ p._src&&p._src.disconnect(); p.analyser&&p.analyser.disconnect(); }catch(_){}
   players.splice(i,1);
   renderScoreboard(); renderPairedList(); updateMicWarn();
-  if(!anyLive() && $('playerPanel').classList.contains('hidden')) openPair();
 }
 function iceDone(pc){ return new Promise(res=>{ if(pc.iceGatheringState==='complete') return res();
   const c=()=>{ if(pc.iceGatheringState==='complete'){ pc.removeEventListener('icegatheringstatechange',c); res(); } };
@@ -375,9 +375,8 @@ async function loadLibrary(){
   const grid=$('grid'); grid.innerHTML='';
   if(!SONGS.length){ $('empty').classList.remove('hidden'); return; } $('empty').classList.add('hidden');
   SONGS.forEach(s=>{ const el=document.createElement('div'); el.className='song';
-    const dir=(s.instrument||s.original||'').replace(/[^/]+$/,'');   // the song's folder
-    const art = dir ? `<div class="art"><img src="${dir}cover.jpeg" alt="" onerror="coverFallback(this,'${dir}')"></div>` : `<div class="art">🎵</div>`;
-    el.innerHTML=`${art}<div class="nm">${esc(s.title)}</div><div class="meta">${esc(s.id)}</div>
+    const art = s.cover ? `<div class="art"><img src="${esc(s.cover)}" alt="" onerror="this.parentNode.textContent='🎵'"></div>` : `<div class="art">🎵</div>`;
+    el.innerHTML=`${art}<div class="nm">${esc(s.title)}</div>
       <div class="row"><button class="prev" data-id="${esc(s.id)}">▶ Preview</button><span class="play">Sing →</span></div>`;
     el.addEventListener('click',e=>{ if(e.target.closest('.prev')) return; openSong(s); });
     const pb=el.querySelector('.prev'); pb.addEventListener('click',e=>{ e.stopPropagation(); togglePreview(s,pb); });

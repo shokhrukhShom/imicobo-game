@@ -465,7 +465,12 @@ def beta_scan_songs():
                 pass
         if not title:
             title = slug.replace("_", " ").replace("-", " ").strip().title()
-        out.append({"id": slug, "title": title,
+        # cover: any image in the folder (prefer one literally named cover.*)
+        imgs = [f for f in files if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp", ".gif"))]
+        cover_file = next((f for f in imgs if os.path.splitext(f)[0].lower() == "cover"),
+                          imgs[0] if imgs else None)
+        cover = ("/" + "/".join(quote(x) for x in (BETA_DIR, "songs", slug, cover_file))) if cover_file else None
+        out.append({"id": slug, "title": title, "cover": cover,
                     "instrument": found["instrument"], "original": found["original"],
                     "pitch": found["pitch"], "lyrics": found["lyrics"]})
     return out
