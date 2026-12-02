@@ -720,7 +720,8 @@ function spriteFor(id){ const c=CHARS[id]||CHARS.dila; if(!SPRITES[id]) SPRITES[
 const dilaSpr=spriteFor('dila');   // default used before a phone reports its character
 let laneLo=52, laneHi=74;
 function computeLaneRange(){ const ms=pitchData.notes.map(n=>n.midi).sort((a,b)=>a-b);
-  if(ms.length){ const p=q=>ms[Math.min(ms.length-1,Math.max(0,Math.floor(q*ms.length)))]; laneLo=p(.05)-3; laneHi=p(.95)+3; }
+  if(ms.length){ laneLo=ms[0]-2; laneHi=ms[ms.length-1]+2; }   // span the song's TRUE range so every note shows
+  else { laneLo=52; laneHi=74; }
   if(laneHi-laneLo<14){ const c=(laneHi+laneLo)/2; laneLo=c-7; laneHi=c+7; } }
 function foldNear(m,ref){ while(m-ref>6) m-=12; while(ref-m>6) m+=12; return m; }
 function clampLane(m){ return Math.max(laneLo,Math.min(laneHi,m)); }
