@@ -30,7 +30,7 @@ window.IM = (function () {
     if(document.getElementById("im-css")) return;
     const s=document.createElement("style"); s.id="im-css"; s.textContent=`
     :root{--im-accent:#5eead4;--im-bg:#0a0c10;--im-panel:#141922;--im-panel2:#1b2230;--im-line:#2a3340;--im-ink:#e8eef5;--im-dim:#8593a5}
-    .im-btn{background:rgba(255,255,255,.08);border:1px solid var(--im-line);color:var(--im-ink);border-radius:10px;padding:8px 13px;font:600 14px inherit;cursor:pointer}
+    .im-btn{background:rgba(255,255,255,.08);border:1px solid var(--im-line);color:var(--im-ink);border-radius:8px;padding:5px 11px;font:600 12px inherit;cursor:pointer}
     .im-btn.pro{border-color:var(--im-accent);color:var(--im-accent)}
     .im-modal{position:fixed;inset:0;z-index:600;display:none;align-items:center;justify-content:center;background:rgba(3,5,8,.82);backdrop-filter:blur(3px);padding:16px}
     .im-modal.show{display:flex}

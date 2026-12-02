@@ -208,7 +208,8 @@
 <header>
   <button class="back hidden" id="backBtn" onclick="goBack()">←</button>
   <h1 id="hdr">iMicobo Karaoke</h1>
-  <span id="imTop" style="display:inline-flex;margin-left:14px"></span>
+  <button class="lbbtn" id="lbOpenBtn" onclick="openBoard()" title="Leaderboard">🏆 Leaderboard</button>
+  <span id="imTop" style="display:inline-flex;margin-left:10px"></span>
   <a class="brand" href="./index.html" title="Home">⌂ iMicobo</a>
 </header>
 
@@ -222,12 +223,25 @@
     <div class="pair" id="pairPanel">
       <button class="pairClose" title="Close" onclick="closePair()">✕</button>
       <h2>Connect your phones 🎤</h2>
-      <p class="sub">Scan with the iMicobo app — or type the code into imicobo.com on your phone. Up to 6 singers can join the same code.</p>
+      <p class="sub">Scan with your phone's camera — no app needed — or open imicobo.com on your phone and type the code. Up to 6 singers can join the same code.</p>
       <div class="qr" id="qr"></div>
       <div class="or">code</div>
       <div class="code waiting" id="code">– – – – – –</div>
       <a class="miclink" id="micLink" href="/mic.html" target="_blank" rel="noopener">No app? Use this device or a laptop as the mic →</a>
       <div class="pairedlist" id="pairedList"></div>
+    </div>
+  </div>
+
+  <div class="modal" id="boardModal">
+    <div class="pair" id="boardPanel" style="max-width:460px;width:100%">
+      <button class="pairClose" title="Close" onclick="closeBoard()">✕</button>
+      <h2>🏆 Leaderboard</h2>
+      <div class="bm-tabs">
+        <button class="bm-tab on" data-scope="month" onclick="boardTab(this)">This Month</button>
+        <button class="bm-tab" data-scope="year" onclick="boardTab(this)">This Year</button>
+        <button class="bm-tab" data-scope="country" onclick="boardTab(this)">By Country</button>
+      </div>
+      <div class="bm-list" id="bmList"><div class="lb-note">Loading…</div></div>
     </div>
   </div>
 
@@ -733,7 +747,36 @@ function buildMultiResults(){
   .lb-bn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .lb-bs{font-weight:800;color:var(--accent);font-family:ui-monospace,monospace}
   .lb-note{padding:14px;text-align:center;color:var(--dim);font-size:13px}
+  .lbbtn{background:var(--panel2,#1b2230);border:1px solid var(--line);color:var(--ink);border-radius:999px;
+    padding:5px 12px;font-size:12px;font-weight:700;cursor:pointer;margin-left:10px;white-space:nowrap}
+  .lbbtn:hover{border-color:var(--accent);color:var(--accent)}
+  .bm-tabs{display:flex;gap:6px;justify-content:center;margin:2px 0 12px;flex-wrap:wrap}
+  .bm-tab{background:transparent;border:1px solid var(--line);color:var(--dim);border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer}
+  .bm-tab.on{background:var(--accent);color:#06231f;border-color:var(--accent)}
+  .bm-list{max-height:52vh;overflow:auto;text-align:left}
+  .bm-list .lb-bn{white-space:normal}
+  .bm-sub{color:var(--dim);font-size:11px;font-weight:600}
 `; document.head.appendChild(s); })();
+
+/* global leaderboard modal (game page) */
+function openBoard(){ $('boardModal').classList.add('show'); boardLoad('month'); }
+function closeBoard(){ $('boardModal').classList.remove('show'); }
+function boardTab(b){ document.querySelectorAll('.bm-tab').forEach(x=>x.classList.remove('on')); b.classList.add('on'); boardLoad(b.dataset.scope); }
+async function boardLoad(scope){
+  const el=$('bmList'); if(!el) return; el.innerHTML='<div class="lb-note">Loading…</div>';
+  try{
+    const j=await (await fetch('/api/leaderboard?scope='+scope+'&limit=10',{cache:'no-store'})).json();
+    const e=(j&&j.entries)||[];
+    if(!e.length){ el.innerHTML='<div class="lb-note">No scores yet — be the first! 🎤</div>'; return; }
+    el.innerHTML=e.map((x,i)=>{ const r=i+1, medal=r<=3?['🥇','🥈','🥉'][r-1]:r;
+      const sub = scope==='country'
+        ? (lbFlag(x.country)+' '+esc(lbCountryName(x.country))+(x.song_title?' · '+esc(x.song_title):''))
+        : (esc(x.song_title||'')+(x.country?' · '+lbFlag(x.country)+' '+esc(x.country):''));
+      return `<div class="lb-br"><span class="lb-bk">${medal}</span>`+
+        `<span class="lb-bn"><b>${esc(x.name)}</b><br><span class="bm-sub">${sub}</span></span>`+
+        `<span class="lb-bs">${(x.score||0).toLocaleString()}</span></div>`; }).join('');
+  }catch(_){ el.innerHTML='<div class="lb-note">Couldn\'t load the leaderboard.</div>'; }
+}
 
 let lbLoc=null, lbState=null;
 const LB_CODES="AD AE AF AG AI AL AM AO AR AT AU AW AZ BA BB BD BE BF BG BH BI BJ BN BO BR BS BT BW BY BZ CA CD CF CG CH CI CL CM CN CO CR CU CV CY CZ DE DJ DK DM DO DZ EC EE EG ER ES ET FI FJ FM FR GA GB GD GE GH GM GN GQ GR GT GW GY HN HR HT HU ID IE IL IN IQ IR IS IT JM JO JP KE KG KH KI KM KN KP KR KW KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MG MH MK ML MM MN MR MT MU MV MW MX MY MZ NA NE NG NI NL NO NP NR NZ OM PA PE PG PH PK PL PT PW PY QA RO RS RU RW SA SB SC SD SE SG SI SK SL SM SN SO SR SS ST SV SY SZ TD TG TH TJ TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VA VC VE VN VU WS YE ZA ZM ZW".split(' ');
@@ -1141,7 +1184,9 @@ function soundBlocked(){ return (actx&&actx.state==='suspended')||players.some(p
 function refreshSoundGate(){ const g=$('soundGate'); if(g) g.classList.toggle('show',soundBlocked()); }
 ['click','touchstart','keydown','pointerdown'].forEach(ev=>document.addEventListener(ev,kickAudio,{passive:true}));
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden) kickAudio(); });
-addEventListener('keydown',e=>{ if(e.code==='Space'&&song&&!$('playerPanel').classList.contains('hidden')){ e.preventDefault(); togglePlay(); }
+addEventListener('keydown',e=>{
+  const t=e.target; if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable)) return;  // don't hijack keys while typing
+  if(e.code==='Space'&&song&&!$('playerPanel').classList.contains('hidden')){ e.preventDefault(); togglePlay(); }
   if(e.key==='f'&&song&&!$('playerPanel').classList.contains('hidden')) toggleFS(); });
 
 function stopAll(){ cancelAnimationFrame(rafId); rafId=null; playing=false; try{ instrAudio&&instrAudio.pause(); origAudio&&origAudio.pause(); }catch(_){} }
