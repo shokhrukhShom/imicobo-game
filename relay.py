@@ -647,8 +647,31 @@ class Handler(BaseHTTPRequestHandler):
     def do_OPTIONS(self):
         self._json({"ok": True})
 
+    def _guard(self, fn):
+        """Run a route handler so a bug can never crash the connection into a
+        Caddy 502. On error: log the full traceback (visible in the relay logs
+        / journalctl) and return a clean 500 instead of a dropped socket."""
+        try:
+            fn()
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except Exception:
+            import traceback, sys
+            traceback.print_exc(); sys.stderr.flush()
+            try:
+                self.send_response(500)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.end_headers()
+                self.wfile.write(b'{"error":"server error"}')
+            except Exception:
+                pass
+
     # ------------------------------------------------------------------ GET
     def do_GET(self):
+        self._guard(self._route_GET)
+
+    def _route_GET(self):
         u = urlparse(self.path)
         p = u.path
 
@@ -674,24 +697,30 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"songs": beta_scan_songs()})
 
         # Stripe returns the paid user here; confirm payment, unlock this browser.
+        # The customer has ALREADY paid by this point, so this must never error
+        # out to a 502 — on any failure we log it and bounce to a working page
+        # (the Stripe webhook is the reliable backstop that grants access).
         if p == "/paid":
             sid = self._q(u, "session_id")
             if not sid or not STRIPE_SECRET_KEY:
                 return self._redirect(self._base_url() + "/?checkout=error")
             try:
                 s = stripe_request("GET", "checkout/sessions/" + sid)
+                if s.get("payment_status") == "paid":
+                    email = ((s.get("customer_details") or {}).get("email") or "").lower()
+                    product = (s.get("metadata") or {}).get("product", "year")
+                    if email:
+                        grant_access(email, product, sid, PLAN_SECONDS.get(product, 86400))
+                        if (s.get("metadata") or {}).get("consent") == "1":
+                            try: set_consent(email, True)
+                            except Exception: pass
+                        return self._redirect(self._base_url() + "/?welcome=1",
+                                              self._session_set_cookie(email))
+                return self._redirect(self._base_url() + "/?checkout=incomplete")
             except Exception:
-                return self._redirect(self._base_url() + "/?checkout=error")
-            if s.get("payment_status") == "paid":
-                email = ((s.get("customer_details") or {}).get("email") or "").lower()
-                product = (s.get("metadata") or {}).get("product", "day")
-                if email:
-                    grant_access(email, product, sid, PLAN_SECONDS.get(product, 86400))
-                    if (s.get("metadata") or {}).get("consent") == "1":
-                        set_consent(email, True)
-                    return self._redirect(self._base_url() + "/?welcome=1",
-                                          self._session_set_cookie(email))
-            return self._redirect(self._base_url() + "/?checkout=incomplete")
+                import traceback; traceback.print_exc()
+                # Paid, but we couldn't finalize here — the webhook will grant it.
+                return self._redirect(self._base_url() + "/?welcome=pending")
 
         # Email verification link → confirm, sign in, bounce home.
         if p == "/verify":
@@ -861,6 +890,9 @@ class Handler(BaseHTTPRequestHandler):
 
     # ----------------------------------------------------------------- POST
     def do_POST(self):
+        self._guard(self._route_POST)
+
+    def _route_POST(self):
         u = urlparse(self.path)
         p = u.path
         n = int(self.headers.get("Content-Length", 0))
