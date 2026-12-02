@@ -26,6 +26,34 @@ from email.message import EmailMessage
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs, quote
 
+# ---- load .env (stdlib, no dependency). The real environment / a systemd
+#      EnvironmentFile ALWAYS wins; .env only fills in what isn't already set,
+#      so you can keep secrets in .env for local runs and export them in prod.
+#      Lines starting with # are ignored, so a commented LIVE key stays off. ----
+def _load_dotenv():
+    here = os.path.dirname(os.path.abspath(__file__))
+    for path in (os.environ.get("DOTENV"), os.path.join(here, ".env"), ".env"):
+        if not path or not os.path.isfile(path):
+            continue
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if not line or line.startswith("#") or "=" not in line:
+                        continue
+                    if line.startswith("export "):
+                        line = line[7:].lstrip()
+                    key, _, val = line.partition("=")
+                    key, val = key.strip(), val.strip()
+                    if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+                        val = val[1:-1]
+                    if key and key not in os.environ:
+                        os.environ[key] = val
+        except Exception:
+            pass
+        break  # first existing .env wins
+_load_dotenv()
+
 PORT = int(os.environ.get("PORT", "8080"))
 
 # Your free YouTube Data API v3 key. Kept SERVER-SIDE on purpose so it is never
@@ -158,7 +186,14 @@ STRIPE_SECRET_KEY     = os.environ.get("STRIPE_SECRET_KEY", "").strip()
 STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "").strip()
 PRICE_DAY     = os.environ.get("STRIPE_PRICE_DAY",     "price_1Ua1xhEOL6Jd9NbKzE2Ric2A")
 PRICE_QUARTER = os.environ.get("STRIPE_PRICE_QUARTER", "price_1Ua1xhEOL6Jd9NbKz5YmPQ99")
-PRICE_YEAR    = os.environ.get("STRIPE_PRICE_YEAR",    "")   # $5/year ad-free (set this in Stripe)
+# $5/year ad-free price. Picks the LIVE price id when your secret key is a live
+# key (sk_live…), otherwise the SANDBOX price id — so flipping to live keys and
+# uncommenting STRIPE_AD_FREE_LIVE in .env is all it takes to go live.
+# (STRIPE_PRICE_YEAR is still honored as a fallback for older configs.)
+_STRIPE_LIVE  = STRIPE_SECRET_KEY.startswith("sk_live")
+PRICE_YEAR    = ((os.environ.get("STRIPE_AD_FREE_LIVE", "").strip() if _STRIPE_LIVE
+                  else os.environ.get("STRIPE_AD_FREE_SANDBOX", "").strip())
+                 or os.environ.get("STRIPE_PRICE_YEAR", "").strip())
 # Google Sign-In — Client ID is public (safe in the page); no client secret needed
 # for the ID-token flow. Verified server-side against Google's tokeninfo endpoint.
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID",
