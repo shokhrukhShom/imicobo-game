@@ -226,6 +226,11 @@ _db.execute("""CREATE TABLE IF NOT EXISTS tokens(
     token TEXT PRIMARY KEY, email TEXT NOT NULL, kind TEXT NOT NULL, expires_at REAL NOT NULL)""")
 _db.execute("""CREATE TABLE IF NOT EXISTS freeplays(
     ident TEXT NOT NULL, day TEXT NOT NULL, count INTEGER DEFAULT 0, PRIMARY KEY(ident, day))""")
+_db.execute("""CREATE TABLE IF NOT EXISTS scores(
+    id INTEGER PRIMARY KEY AUTOINCREMENT, song_id TEXT, song_title TEXT,
+    name TEXT, score INTEGER, accuracy INTEGER, country TEXT, city TEXT, created_at REAL)""")
+_db.execute("CREATE INDEX IF NOT EXISTS idx_scores_song ON scores(song_id, score DESC)")
+_db.execute("CREATE INDEX IF NOT EXISTS idx_scores_time ON scores(created_at)")
 _db.commit()
 _db_lock = threading.Lock()
 
@@ -395,6 +400,75 @@ def set_consent(email, opted_in):
                     "ON CONFLICT(email) DO UPDATE SET opted_in=excluded.opted_in, updated_at=excluded.updated_at",
                     (email.lower(), 1 if opted_in else 0, time.time()))
         _db.commit()
+
+# ---- leaderboard / scores ------------------------------------------------
+import re as _re, datetime as _dt
+_MAX_SCORE = 2_000_000
+_BANNED = {"fuck","shit","bitch","cunt","nigger","nigga","faggot","retard","rape",
+    "slut","whore","dick","pussy","asshole","bastard","penis","vagina","porn",
+    "nazi","hitler","kkk","molest","pedo"}   # names containing any of these are rejected
+_score_hits = {}
+
+def clean_name(raw):
+    s = _re.sub(r"\s+", " ", (raw or "").strip())
+    s = "".join(ch for ch in s if ch.isprintable())[:20]
+    if not s: return None, "Please enter a name."
+    compact = _re.sub(r"[^a-z]", "", s.lower())
+    for w in _BANNED:
+        if w in compact: return None, "Please choose a different name."
+    return s, None
+
+def score_rate_ok(ip):
+    now = time.time(); arr = [t for t in _score_hits.get(ip, []) if now - t < 3600]
+    if len(arr) >= 30: _score_hits[ip] = arr; return False
+    arr.append(now); _score_hits[ip] = arr; return True
+
+def _period_start(scope):
+    n = _dt.datetime.utcnow()
+    if scope == "month": return _dt.datetime(n.year, n.month, 1).timestamp()
+    if scope == "year":  return _dt.datetime(n.year, 1, 1).timestamp()
+    return 0
+
+def record_score(song_id, song_title, name, score, accuracy, country, city):
+    with _db_lock:
+        _db.execute("INSERT INTO scores(song_id,song_title,name,score,accuracy,country,city,created_at)"
+                    " VALUES(?,?,?,?,?,?,?,?)",
+                    (song_id, song_title, name, score, accuracy, country, city, time.time()))
+        _db.commit()
+
+def song_ranks(song_id, score, country, city):
+    """1-based placement of `score` on this song, worldwide / in-country / in-city."""
+    def rank(where, args):
+        gt = _db.execute("SELECT count(*) FROM scores WHERE "+where+" AND score>?", args+(score,)).fetchone()[0]
+        tot= _db.execute("SELECT count(*) FROM scores WHERE "+where, args).fetchone()[0]
+        return gt+1, tot
+    out = {}
+    with _db_lock:
+        out["world"], out["world_total"] = rank("song_id=?", (song_id,))
+        if country:
+            out["country"], out["country_total"] = rank("song_id=? AND country=?", (song_id, country))
+        if country and city:
+            out["city"], out["city_total"] = rank("song_id=? AND country=? AND city=?", (song_id, country, city))
+    return out
+
+def leaderboard(scope, song_id=None, limit=10):
+    limit = max(1, min(50, int(limit or 10)))
+    cols = "name,score,accuracy,country,city,song_title,created_at"
+    with _db_lock:
+        if scope == "song" and song_id:
+            rows = _db.execute("SELECT "+cols+" FROM scores WHERE song_id=? "
+                               "ORDER BY score DESC, created_at ASC LIMIT ?", (song_id, limit)).fetchall()
+        elif scope == "country":
+            st = _period_start("year")
+            rows = _db.execute("SELECT "+cols+" FROM scores s WHERE created_at>=? AND country<>'' "
+                               "AND score=(SELECT MAX(score) FROM scores WHERE country=s.country AND created_at>=?) "
+                               "GROUP BY country ORDER BY score DESC LIMIT ?", (st, st, limit)).fetchall()
+        else:
+            st = _period_start(scope if scope in ("month","year") else "month")
+            rows = _db.execute("SELECT "+cols+" FROM scores WHERE created_at>=? "
+                               "ORDER BY score DESC, created_at ASC LIMIT ?", (st, limit)).fetchall()
+    return [{"name":r[0],"score":r[1],"accuracy":r[2],"country":r[3],"city":r[4],
+             "song_title":r[5],"created_at":r[6]} for r in rows]
 
 # signed session cookie — identity only; entitlement ALWAYS comes from the DB
 def _b64(b):  return base64.urlsafe_b64encode(b).decode().rstrip("=")
@@ -696,6 +770,19 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/beta/songs":
             return self._json({"songs": beta_scan_songs()})
 
+        # ---- leaderboards ----
+        if p == "/api/leaderboard":
+            scope = self._q(u, "scope", "month")
+            return self._json({"scope": scope,
+                               "entries": leaderboard(scope, self._q(u, "song", ""), self._q(u, "limit", "10"))})
+
+        # preview where a score would place on a song (no write), for the end-of-song celebration
+        if p == "/api/rank":
+            try: sc = int(float(self._q(u, "score", "0")))
+            except Exception: sc = 0
+            return self._json(song_ranks(self._q(u, "song", ""), sc,
+                                         self._q(u, "country", "").upper()[:2], self._q(u, "city", "")[:40]))
+
         # Stripe returns the paid user here; confirm payment, unlock this browser.
         # The customer has ALREADY paid by this point, so this must never error
         # out to a 502 — on any failure we log it and bounce to a working page
@@ -910,6 +997,27 @@ class Handler(BaseHTTPRequestHandler):
             return self._json_cookie(
                 {"ok": True, "entitled": ok, "until": until, "email": email},
                 self._session_set_cookie(email))
+
+        # ---- submit a leaderboard score (open entry, basic spam/profanity guards) ----
+        if p == "/api/score":
+            if not score_rate_ok(self._client_ip()):
+                return self._json({"error": "Too many submissions — try again in a bit."}, 429)
+            try:    body = json.loads(raw) if raw else {}
+            except Exception: body = {}
+            name, err = clean_name(body.get("name"))
+            if err: return self._json({"error": err}, 400)
+            song  = (body.get("song_id") or "")[:80]
+            title = (body.get("song_title") or "")[:120]
+            try:    sc  = int(float(body.get("score") or 0))
+            except Exception: sc = -1
+            try:    acc = max(0, min(100, int(float(body.get("accuracy") or 0))))
+            except Exception: acc = 0
+            if not song or sc < 0 or sc > _MAX_SCORE:
+                return self._json({"error": "Invalid score."}, 400)
+            country = ((body.get("country") or "")[:2]).upper()
+            city = "".join(ch for ch in (body.get("city") or "").strip() if ch.isprintable())[:40]
+            record_score(song, title, name, sc, acc, country, city)
+            return self._json({"ok": True, "name": name, "ranks": song_ranks(song, sc, country, city)})
 
         # ---- consume one play; the SERVER is the source of truth for the free limit ----
         if p == "/api/play/consume":

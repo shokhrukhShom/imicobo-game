@@ -289,6 +289,7 @@
             <div class="rstats" id="rStats"></div>
             <div class="rlabel" id="rLinesLbl"></div>
             <div class="rlines" id="rLines"></div>
+            <div id="rLb"></div>
           </div>
           <div id="resultMulti" class="hidden">
             <div class="rmtitle" id="rmTitle"></div>
@@ -671,6 +672,7 @@ function showResults(){
     $('rScore').textContent=p?Math.round(p.score).toLocaleString():'0';
     $('rStats').textContent=anyLive()?`${p?playerPct(p):0}% on pitch · best combo ${p?p.bestCombo:0}`:'No mic was connected — nothing to score.';
     buildLineStrip(); $('resultSolo').classList.remove('hidden'); $('resultMulti').classList.add('hidden');
+    lbAfterSong(p);
   }
   $('resultOverlay').classList.remove('hidden'); $('pairMini').classList.remove('show');
   const top = players.length? Math.max(...players.map(playerPct)) : 0;
@@ -700,6 +702,128 @@ function buildMultiResults(){
       <div class="rmsub">${r.pct}% · 🔥${r.p.bestCombo}</div>
     </div>`; }).join('');
   requestAnimationFrame(()=>{ document.querySelectorAll('#rmBars .rmbar').forEach(el=>{ el.style.height=el.dataset.h+'px'; }); });
+}
+
+/* ===================== LEADERBOARD (solo results) ===================== */
+(function(){ const s=document.createElement('style'); s.textContent=`
+  #rLb{margin-top:14px;text-align:left}
+  .lb-cheer{font-weight:800;font-size:clamp(17px,2.6vw,22px);text-align:center;margin:4px 0 8px;color:var(--accent)}
+  .lb-cheer.gold{color:var(--gold)} .lb-cheer.fire{color:#fb923c}
+  .lb-stats{text-align:center;color:var(--dim);font-size:13px;margin-bottom:12px}
+  .lb-stats b{color:var(--ink)}
+  .lb-form{display:flex;flex-direction:column;gap:8px;max-width:360px;margin:0 auto}
+  .lb-row2{display:flex;gap:8px}
+  .lb-in{background:#0d1219;border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--ink);font-size:14px;outline:none;width:100%}
+  .lb-in:focus{border-color:var(--accent)}
+  .lb-msg{color:#f87171;font-size:12px;min-height:14px;text-align:center}
+  .lb-saved{text-align:center;color:var(--ok,#4ade80);font-weight:700;margin:4px 0 10px}
+  .lb-board{max-width:360px;margin:14px auto 0;background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .lb-bt{font-size:12px;font-weight:800;color:var(--dim);padding:9px 12px;border-bottom:1px solid var(--line)}
+  .lb-br{display:grid;grid-template-columns:30px 1fr auto;gap:8px;align-items:center;padding:7px 12px;font-size:13px}
+  .lb-bk{text-align:center;font-weight:800;color:var(--dim)}
+  .lb-bn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lb-bs{font-weight:800;color:var(--accent);font-family:ui-monospace,monospace}
+  .lb-note{padding:14px;text-align:center;color:var(--dim);font-size:13px}
+`; document.head.appendChild(s); })();
+
+let lbLoc=null, lbState=null;
+const LB_CODES="AD AE AF AG AI AL AM AO AR AT AU AW AZ BA BB BD BE BF BG BH BI BJ BN BO BR BS BT BW BY BZ CA CD CF CG CH CI CL CM CN CO CR CU CV CY CZ DE DJ DK DM DO DZ EC EE EG ER ES ET FI FJ FM FR GA GB GD GE GH GM GN GQ GR GT GW GY HN HR HT HU ID IE IL IN IQ IR IS IT JM JO JP KE KG KH KI KM KN KP KR KW KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MG MH MK ML MM MN MR MT MU MV MW MX MY MZ NA NE NG NI NL NO NP NR NZ OM PA PE PG PH PK PL PT PW PY QA RO RS RU RW SA SB SC SD SE SG SI SK SL SM SN SO SR SS ST SV SY SZ TD TG TH TJ TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VA VC VE VN VU WS YE ZA ZM ZW".split(' ');
+function lbCountryName(cc){ try{ return new Intl.DisplayNames(['en'],{type:'region'}).of(cc)||cc; }catch(e){ return cc; } }
+function lbFlag(cc){ if(!cc||cc.length!==2) return ''; return cc.toUpperCase().replace(/./g,c=>String.fromCodePoint(127397+c.charCodeAt())); }
+function lbTimed(url,ms){ return Promise.race([fetch(url,{cache:'no-store'}), new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),ms))]); }
+
+async function lbLocation(){
+  if(lbLoc) return lbLoc;
+  let country='',city='',countryName='';
+  try{ const j=await (await lbTimed('https://ipwho.is/',2500)).json();
+       if(j && j.success!==false){ country=(j.country_code||'').toUpperCase(); city=j.city||''; countryName=j.country||''; } }catch(_){}
+  if(!country){ const reg=(navigator.language||'').split('-')[1]; if(reg) country=reg.toUpperCase(); }
+  if(country && !countryName) countryName=lbCountryName(country);
+  lbLoc={country,city,countryName}; return lbLoc;
+}
+
+function lbAchievement(r,loc){
+  const t=song?song.title:'this song';
+  if(r.world===1) return {cls:'gold',txt:`🏆 World #1 on “${t}”!`};
+  if(loc.country && r.country===1) return {cls:'gold',txt:`🏆 #1 in ${loc.countryName||loc.country} on “${t}”!`};
+  if(loc.city && r.city===1) return {cls:'gold',txt:`🏆 #1 in ${loc.city} on “${t}”!`};
+  if(r.world && r.world<=10) return {cls:'fire',txt:`🔥 World Top ${r.world} on “${t}”!`};
+  if(loc.country && r.country && r.country<=10) return {cls:'fire',txt:`🔥 Top ${r.country} in ${loc.countryName||loc.country}!`};
+  if(loc.city && r.city && r.city<=10) return {cls:'fire',txt:`🔥 Top ${r.city} in ${loc.city}!`};
+  return null;
+}
+
+async function lbAfterSong(p){
+  const box=$('rLb'); if(!box) return;
+  if(!song || !song.id || !p || !anyLive() || Math.round(p.score)<=0){ box.innerHTML=''; return; }
+  box.innerHTML='<div class="lb-note">Checking the leaderboard…</div>';
+  const sc=Math.round(p.score), acc=playerPct(p), loc=await lbLocation();
+  let ranks={};
+  try{ ranks=await (await fetch(`/api/rank?song=${encodeURIComponent(song.id)}&score=${sc}&country=${loc.country}&city=${encodeURIComponent(loc.city)}`,{cache:'no-store'})).json(); }catch(_){}
+  lbState={sc,acc,loc,ranks,submitted:false,name:''};
+  renderLb();
+  if(lbAchievement(ranks,loc)){ burst(); setTimeout(burst,300); setTimeout(burst,600); }
+}
+
+function lbOptions(sel){
+  const names=LB_CODES.map(c=>({c,n:lbCountryName(c)})).sort((a,b)=>a.n.localeCompare(b.n));
+  return '<option value="">— Country —</option>'+names.map(o=>`<option value="${o.c}"${o.c===sel?' selected':''}>${lbFlag(o.c)} ${esc(o.n)}</option>`).join('');
+}
+
+function renderLb(){
+  const box=$('rLb'); if(!box||!lbState) return;
+  const {sc,acc,loc,ranks,submitted}=lbState, ach=lbAchievement(ranks,loc);
+  let html='';
+  if(ach) html+=`<div class="lb-cheer ${ach.cls}">${esc(ach.txt)}</div>`;
+  else if(ranks.world) html+=`<div class="lb-cheer">You're #${ranks.world} in the World on “${esc(song.title)}”.</div>`;
+  html+=`<div class="lb-stats">Score <b>${sc.toLocaleString()}</b> · ${acc}% on pitch`+
+        (ranks.world?` · World #${ranks.world}`:'')+((loc.country&&ranks.country)?` · ${esc(loc.countryName||loc.country)} #${ranks.country}`:'')+`</div>`;
+  if(!submitted){
+    html+=`<div class="lb-form">
+      <input id="lbName" class="lb-in" maxlength="20" placeholder="Your name for the board" value="${esc(lbState.name||'')}">
+      <div class="lb-row2">
+        <select id="lbCountry" class="lb-in">${lbOptions(loc.country)}</select>
+        <input id="lbCity" class="lb-in" maxlength="40" placeholder="City (optional)" value="${esc(loc.city||'')}">
+      </div>
+      <button id="lbSubmit" class="btn" style="background:var(--gold);color:#3a2d00;width:100%">Add my score to the leaderboard</button>
+      <div id="lbMsg" class="lb-msg"></div>
+    </div>`;
+  } else {
+    html+=`<div class="lb-saved">✓ Saved as <b>${esc(lbState.name)}</b> — World #${ranks.world}${(loc.country&&ranks.country)?`, ${esc(loc.countryName||loc.country)} #${ranks.country}`:''}!</div>`;
+  }
+  html+=`<div class="lb-board" id="lbBoard"><div class="lb-note">Loading top singers…</div></div>`;
+  box.innerHTML=html;
+  if(!submitted){ const b=$('lbSubmit'); if(b) b.onclick=lbSubmit; }
+  lbLoadBoard();
+}
+
+function lbMsg(t){ const m=$('lbMsg'); if(m) m.textContent=t||''; }
+
+async function lbSubmit(){
+  const name=($('lbName').value||'').trim(); if(!name){ lbMsg('Please enter a name.'); return; }
+  const country=$('lbCountry').value||'', city=($('lbCity').value||'').trim();
+  const b=$('lbSubmit'); if(b) b.disabled=true; lbMsg('Saving…');
+  try{
+    const r=await (await fetch('/api/score',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({song_id:song.id,song_title:song.title,name,score:lbState.sc,accuracy:lbState.acc,country,city})})).json();
+    if(r && r.ok){ lbState.submitted=true; lbState.name=r.name; lbState.ranks=r.ranks;
+      lbState.loc={country,city,countryName:lbCountryName(country)}; renderLb(); burst(); setTimeout(burst,300); }
+    else { lbMsg((r&&r.error)||'Could not save.'); if(b) b.disabled=false; }
+  }catch(_){ lbMsg('Could not reach the server.'); if(b) b.disabled=false; }
+}
+
+async function lbLoadBoard(){
+  const el=$('lbBoard'); if(!el||!song) return;
+  try{
+    const j=await (await fetch(`/api/leaderboard?scope=song&song=${encodeURIComponent(song.id)}&limit=10`,{cache:'no-store'})).json();
+    const e=(j&&j.entries)||[];
+    el.innerHTML = e.length
+      ? '<div class="lb-bt">Top singers · '+esc(song.title)+'</div>'+e.map((x,i)=>
+          `<div class="lb-br"><span class="lb-bk">${i<3?['🥇','🥈','🥉'][i]:(i+1)}</span>`+
+          `<span class="lb-bn">${esc(x.name)} ${x.country?lbFlag(x.country):''}</span>`+
+          `<span class="lb-bs">${(x.score||0).toLocaleString()}</span></div>`).join('')
+      : '<div class="lb-note">Be the first on this song!</div>';
+  }catch(_){ el.innerHTML=''; }
 }
 
 /* ============================ PITCH TRACK ============================ */

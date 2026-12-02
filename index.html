@@ -57,6 +57,22 @@
   footer{position:relative;z-index:1;text-align:center;color:var(--dim);font-size:12.5px;padding:22px}
   footer a{color:var(--dim);text-decoration:none;margin:0 8px}
   footer a:hover{color:var(--accent)}
+
+  .lb{position:relative;z-index:1;width:100%;max-width:1040px;margin:40px auto 0;padding:0 20px}
+  .lb h2{font-size:22px;font-weight:800;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+  .lb-tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+  .lb-tab{background:var(--panel);border:1px solid var(--line);color:var(--dim);border-radius:999px;
+    padding:7px 16px;font-size:13px;font-weight:700;cursor:pointer;transition:.15s}
+  .lb-tab.on{background:var(--accent);color:#06231f;border-color:var(--accent)}
+  .lb-list{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+  .lb-row{display:grid;grid-template-columns:40px 1fr auto;gap:12px;align-items:center;
+    padding:11px 16px;border-top:1px solid var(--line)}
+  .lb-row:first-child{border-top:none}
+  .lb-rank{font:800 16px ui-monospace,monospace;color:var(--dim);text-align:center}
+  .lb-name{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lb-sub{color:var(--dim);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lb-score{font:800 16px ui-monospace,monospace;color:var(--accent)}
+  .lb-empty{padding:26px 16px;text-align:center;color:var(--dim);font-size:14px}
 </style>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7486840016944841" crossorigin="anonymous"></script>
 </head>
@@ -101,6 +117,16 @@
     </div>
   </div>
 
+  <section class="lb">
+    <h2>🏆 Leaderboard</h2>
+    <div class="lb-tabs">
+      <button class="lb-tab on" data-scope="month">This Month</button>
+      <button class="lb-tab" data-scope="year">This Year</button>
+      <button class="lb-tab" data-scope="country">By Country</button>
+    </div>
+    <div class="lb-list" id="lbList"><div class="lb-empty">Loading…</div></div>
+  </section>
+
   <div class="ad-banner" id="homeBanner"></div>
 
   <footer>
@@ -108,5 +134,34 @@
   </footer>
   <script src="/imicobo.js"></script>
   <script>IM.refresh().then(()=>IM.mountBanner(document.getElementById('homeBanner')));</script>
+  <script>
+  (function(){
+    var list=document.getElementById('lbList'); if(!list) return;
+    function esc(s){ return String(s==null?'':s).replace(/[<>&]/g,function(c){return{'<':'&lt;','>':'&gt;','&':'&amp;'}[c];}); }
+    function flag(cc){ if(!cc||cc.length!==2) return ''; return cc.toUpperCase().replace(/./g,function(c){return String.fromCodePoint(127397+c.charCodeAt());}); }
+    function cname(cc){ try{ return new Intl.DisplayNames(['en'],{type:'region'}).of(cc)||cc; }catch(e){ return cc; } }
+    function row(e,i,scope){
+      var r=i+1, medal=(r<=3?['🥇','🥈','🥉'][r-1]:r);
+      var sub = scope==='country'
+        ? (flag(e.country)+' '+esc(cname(e.country))+(e.song_title?' · '+esc(e.song_title):''))
+        : (esc(e.song_title||'')+(e.country?' · '+flag(e.country)+' '+esc(e.country):''));
+      return '<div class="lb-row"><div class="lb-rank">'+medal+'</div>'+
+        '<div><div class="lb-name">'+esc(e.name)+'</div><div class="lb-sub">'+sub+'</div></div>'+
+        '<div class="lb-score">'+(e.score||0).toLocaleString()+'</div></div>';
+    }
+    function load(scope){
+      list.innerHTML='<div class="lb-empty">Loading…</div>';
+      fetch('/api/leaderboard?scope='+scope+'&limit=10').then(function(r){return r.json();}).then(function(j){
+        var e=(j&&j.entries)||[];
+        list.innerHTML = e.length ? e.map(function(x,i){return row(x,i,scope);}).join('')
+                                  : '<div class="lb-empty">No scores yet — be the first! 🎤</div>';
+      }).catch(function(){ list.innerHTML='<div class="lb-empty">Couldn\'t load the leaderboard.</div>'; });
+    }
+    Array.prototype.forEach.call(document.querySelectorAll('.lb-tab'),function(b){
+      b.onclick=function(){ document.querySelectorAll('.lb-tab').forEach(function(x){x.classList.remove('on');}); b.classList.add('on'); load(b.dataset.scope); };
+    });
+    load('month');
+  })();
+  </script>
 </body>
 </html>
