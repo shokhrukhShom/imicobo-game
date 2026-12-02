@@ -87,8 +87,18 @@ window.IM = (function () {
       <div class="im-row"><b>Plan</b><span id="imAcctPlan">—</span></div>
       <div class="im-row"><b>Renews / ends</b><span id="imAcctUntil">—</span></div>
       <button class="im-go" id="imAcctBuy" style="margin-top:16px">Go ad-free — ${YEAR_PRICE}</button>
+      <button class="im-go" id="imAcctSetPw" style="display:none;margin-top:10px">Set a password</button>
       <button class="im-danger" id="imSignout">Sign out</button>
       <button class="im-close" id="imAcctClose">Done</button>
+    </div></div>
+    <div class="im-modal" id="imSetPw"><div class="im-card">
+      <h3>Set a password</h3>
+      <p class="sub" id="imSpwSub">Set a password so you can sign in anywhere.</p>
+      <div class="im-row"><b>Email</b><span id="imSpwEmail">—</span></div>
+      <input class="im-in" id="imSpwPass" type="password" placeholder="New password (8+ characters)" autocomplete="new-password">
+      <button class="im-go" id="imSpwGo">Save password</button>
+      <div class="im-msg" id="imSpwMsg"></div>
+      <button class="im-close" id="imSpwClose">Skip for now</button>
     </div></div>
     <div id="imAd"><div class="lbl">Ad</div><div class="media" id="imAdMedia"></div>
       <div class="arow"><button class="rm" id="imAdRemove">✕ Remove ads — ${YEAR_PRICE}</button>
@@ -100,6 +110,8 @@ window.IM = (function () {
     $("#imAcctClose").onclick=()=>$("#imAccount").classList.remove("show");
     $("#imAcctBuy").onclick=buyYear; $("#imSignout").onclick=signout;
     $("#imAdRemove").onclick=buyYear; $("#imAdClose").onclick=closeAd;
+    $("#imSpwGo").onclick=setPwSubmit; $("#imSpwClose").onclick=()=>$("#imSetPw").classList.remove("show");
+    $("#imAcctSetPw").onclick=()=>{ $("#imAccount").classList.remove("show"); openSetPassword(false); };
   }
 
   /* ---------- account button (only where #imTop exists) ---------- */
@@ -173,7 +185,40 @@ window.IM = (function () {
     $("#imAcctPlan").textContent=me.plan_label||"Free";
     $("#imAcctUntil").textContent=me.until?new Date(me.until*1000).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"}):"—";
     $("#imAcctBuy").style.display=adFree?"none":"block";
+    $("#imAcctSetPw").style.display=(me.email&&!me.has_password)?"block":"none";
     $("#imAccount").classList.add("show"); }
+
+  /* ---------- set password (claim a passwordless / just-paid account) ---------- */
+  function spwMsg(t,cls){ const m=$("#imSpwMsg"); if(!m) return; m.textContent=t||""; m.className="im-msg"+(cls?" "+cls:""); }
+  function openSetPassword(welcome){ if(!me.email) return;
+    $("#imSpwEmail").textContent=me.email;
+    $("#imSpwSub").textContent=(welcome?"You're ad-free ✓  ":"")+"Set a password so you can sign in on any device with "+me.email+".";
+    $("#imSpwPass").value=""; spwMsg(""); $("#imSetPw").classList.add("show"); }
+  async function setPwSubmit(){
+    const pw=$("#imSpwPass").value||"";
+    if(pw.length<8) return spwMsg("At least 8 characters.","err");
+    $("#imSpwGo").disabled=true; spwMsg("Saving…");
+    try{ const r=await (await fetch("/api/set-password",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:pw})})).json();
+      if(r.ok){ $("#imSetPw").classList.remove("show"); await refresh(); toast("Password saved — you can sign in anywhere."); }
+      else spwMsg(r.error||"That didn't work.","err");
+    }catch(_){ spwMsg("Couldn't reach the server.","err"); }
+    $("#imSpwGo").disabled=false;
+  }
+
+  /* ---------- post-checkout: /?welcome=1 (paid) or /?welcome=pending ---------- */
+  function handleWelcome(){
+    let w=null; try{ w=new URLSearchParams(location.search).get("welcome"); }catch(_){}
+    if(!w) return;
+    try{ const u=new URL(location.href); u.searchParams.delete("welcome"); history.replaceState({},"",u); }catch(_){}
+    if(w==="1"){
+      if(me.email && !me.has_password) openSetPassword(true);
+      else toast(adFree?"You're ad-free ✓":"Thanks!");
+    } else if(w==="pending"){
+      toast("Payment received — unlocking your account…");
+      setTimeout(()=>refresh().then(()=>{ if(me.email && !me.has_password) openSetPassword(true);
+        else if(adFree) toast("You're ad-free ✓"); }), 2500);
+    }
+  }
 
   /* ---------- checkout ---------- */
   async function buyYear(){
@@ -217,7 +262,7 @@ window.IM = (function () {
   }
 
   /* ---------- boot ---------- */
-  function boot(){ injectCSS(); injectDOM(); loadGIS(); refresh(); }
+  function boot(){ injectCSS(); injectDOM(); loadGIS(); refresh().then(handleWelcome); }
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",boot); else boot();
 
   return { refresh, isAdFree, mountBanner, songFinished, showAdNow, promptAdFree, buyYear, openAuth, openAccount, signout };
