@@ -803,11 +803,7 @@
           </label>
         </div>
         <div class="text-[11px] text-gray-400">This browser: <b id="sepEngine" class="text-gray-200">checking…</b></div>
-        <div id="sepThreadsHint" class="hidden text-[11px] leading-relaxed p-2.5 rounded-md bg-amber-500/10 border border-amber-500/30 text-amber-200">
-          No GPU available, and CPU mode is limited to <b>1 thread</b> because this page isn't cross-origin isolated.
-          A 4-minute song can take 20–40 min. For 4–8× faster CPU separation, put <code>serve.py</code> next to this file,
-          run <code>python3 serve.py</code>, and open <code>http://localhost:8000/karaoke-studio.html</code>.
-        </div>
+        <div id="sepThreadsHint" class="hidden text-[11px] leading-relaxed p-2.5 rounded-md border"></div>
         <div id="sepProgressBox" class="hidden space-y-2 p-3 rounded-lg bg-nle-bg border border-pink-500/40">
           <div class="flex items-center justify-between text-[11px]">
             <span id="sepStatus" class="text-pink-300 font-medium">Starting…</span>
@@ -1861,9 +1857,9 @@
       } else if (choice === 'v3gpu') {
         hint.textContent = 'Experimental: downloads a larger model the first time. Falls back to CPU automatically if it fails.';
       } else if (self.crossOriginIsolated) {
-        hint.textContent = `Will use ${aiThreads()} of your ${hc} CPU cores.`;
+        hint.textContent = `Will use ${aiThreads()} of your ${hc} CPU cores (one is left free for your browser).`;
       } else {
-        hint.innerHTML = `Using <b>1</b> of your ${hc} cores, because the page was opened as a file. Run <code>serve.py</code> and open the localhost link to use up to ${Math.min(8, hc >= 4 ? hc - 1 : hc)} cores.`;
+        hint.textContent = `Running on 1 CPU core here, so this will be slower. A computer with a GPU or more CPU cores will be much faster.`;
       }
     }
 
@@ -3513,15 +3509,31 @@
       $('sepStop').classList.toggle('hidden', !sepRunning);
     }
 
+    function setSepHint(kind, html) {
+      const el = $('sepThreadsHint');
+      el.innerHTML = html;
+      el.className = 'text-[11px] leading-relaxed p-2.5 rounded-md border ' +
+        (kind === 'warn' ? 'bg-amber-500/10 border-amber-500/30 text-amber-200'
+                         : 'bg-sky-500/10 border-sky-500/30 text-sky-200');
+    }
+
     function openSeparateModal() {
       updateSepSourceLabel();
       $('sepModal').classList.remove('hidden');
       detectBackend().then((b) => {
-        const isolated = self.crossOriginIsolated;
-        $('sepEngine').textContent = b === 'webgpu'
-          ? 'WebGPU available — fast'
-          : `no WebGPU · CPU ${isolated ? 'multi-threaded' : 'single-threaded (slow)'}`;
-        $('sepThreadsHint').classList.toggle('hidden', b === 'webgpu' || isolated);
+        const hc = navigator.hardwareConcurrency || 4;
+        // use all cores but one, so the browser stays responsive
+        const threads = self.crossOriginIsolated ? Math.max(1, Math.min(8, hc >= 4 ? hc - 1 : hc)) : 1;
+        if (b === 'webgpu') {
+          $('sepEngine').textContent = 'GPU (WebGPU) — fastest';
+          setSepHint('info', 'Estimated time for a 4-minute song: about <b>1–3 minutes</b> on your GPU.');
+        } else if (threads > 1) {
+          $('sepEngine').textContent = `CPU · ${threads} of ${hc} cores`;
+          setSepHint('info', `No GPU detected — using <b>${threads}</b> CPU cores (one is left free for your browser). Estimated time for a 4-minute song: about <b>5–10 minutes</b>.`);
+        } else {
+          $('sepEngine').textContent = 'CPU · 1 core';
+          setSepHint('warn', 'No GPU detected and only <b>1 CPU core</b> is available here, so a 4-minute song can take <b>20–40 minutes</b>. A computer with a GPU — or more CPU cores — will be much faster.');
+        }
       });
     }
 
