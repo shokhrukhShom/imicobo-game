@@ -312,6 +312,13 @@
               <option value="320">320 kbps</option>
             </select>
           </div>
+          <div class="menu-sep"></div>
+          <div id="imStudioGate" class="px-2.5 pt-1.5 pb-2 text-[11px] leading-snug text-gray-400">
+            <div id="imStudioCount" class="text-gray-200 font-semibold mb-1">Free plan</div>
+            <div class="mb-1.5">Free: <b>3 song folders</b> + <b>5 single files</b> per month, <b>personal use</b> only. Commercial use needs Pro.</div>
+            <div class="mb-2 opacity-80">Runs locally in your browser — speed depends on your computer (a GPU helps).</div>
+            <button id="imStudioUpgrade" type="button" class="w-full px-2 py-1.5 rounded-md bg-nle-accent hover:bg-nle-accentHover text-white font-semibold">Go unlimited — $5/year</button>
+          </div>
         </div>
       </div>
     </div>
@@ -5251,24 +5258,52 @@
   </script>
 <script src="/imicobo.js"></script>
 <script>
-/* Karaoke Studio: free 3 song-folder exports / month, then $5/yr. 5s ad after each export (free users). */
+/* Karaoke Studio free plan (personal use): 3 song-folder exports + 5 single-file
+   exports per calendar month, then $5/yr for unlimited. 5s ad after each free
+   export. Counts live in the browser (per device) and reset on the 1st.
+   NOTE: client-side limit — a soft gate, not server-enforced. */
 (function(){
   var SONG="btnExportFolder";
   var SINGLE=["btnTopExport","btnExportPitch","btnExportMidi","btnExportVocalsMp3","btnExportBackingMp3","btnExportVocalsWav","btnExportBackingWav","btnInspectorExport"];
-  var FREE=3;
-  function key(){ var d=new Date(); return "im.studio."+d.getFullYear()+"-"+(d.getMonth()+1); }
-  function used(){ try{ return +(localStorage.getItem(key())||0); }catch(e){ return 0; } }
-  function bump(){ try{ localStorage.setItem(key(), used()+1); }catch(e){} }
+  var FREE_FOLDER=3, FREE_FILE=5;
+  function mkey(kind){ var d=new Date(); return "im.studio."+kind+"."+d.getFullYear()+"-"+(d.getMonth()+1); }
+  function used(kind){ try{ return +(localStorage.getItem(mkey(kind))||0); }catch(e){ return 0; } }
+  function bump(kind){ try{ localStorage.setItem(mkey(kind), used(kind)+1); }catch(e){} }
+  function plur(n,w){ return n+" "+w+(n===1?"":"s"); }
+
+  function render(){
+    var line=document.getElementById("imStudioCount"), up=document.getElementById("imStudioUpgrade");
+    if(!line) return;
+    if(window.IM && IM.isAdFree()){
+      line.textContent="Pro ✓ — unlimited exports, no ads";
+      if(up) up.style.display="none"; return;
+    }
+    var f=Math.max(0,FREE_FOLDER-used("folder")), x=Math.max(0,FREE_FILE-used("file"));
+    line.textContent="Free plan · "+plur(f,"song folder")+" + "+plur(x,"file")+" left this month";
+    if(up) up.style.display="block";
+  }
+
   function wire(){
     var song=document.getElementById(SONG);
     if(song) song.addEventListener("click", function(e){
-      if(!window.IM || IM.isAdFree()) return;                 // ad-free → unlimited, no ad
-      if(used() >= FREE){ e.preventDefault(); e.stopImmediatePropagation();
-        IM.promptAdFree("You've used your 3 free songs this month. Go unlimited and ad-free for $5/year."); return; }
-      bump(); setTimeout(function(){ IM.showAdNow(); }, 400);  // allowed → count it, play the ad
+      if(!window.IM || IM.isAdFree()) return;                 // Pro → unlimited, no ad
+      if(used("folder") >= FREE_FOLDER){ e.preventDefault(); e.stopImmediatePropagation();
+        IM.promptAdFree("You've used your 3 free song folders this month (personal use). Go unlimited — and unlock commercial use — for $5/year."); render(); return; }
+      bump("folder"); render(); setTimeout(function(){ IM.showAdNow(); }, 400);
     }, true);
-    SINGLE.forEach(function(id){ var b=document.getElementById(id); if(b) b.addEventListener("click", function(){
-      if(window.IM && !IM.isAdFree()) setTimeout(function(){ IM.showAdNow(); }, 400); }, true); });
+    SINGLE.forEach(function(id){ var b=document.getElementById(id); if(b) b.addEventListener("click", function(e){
+      if(!window.IM || IM.isAdFree()) return;
+      if(used("file") >= FREE_FILE){ e.preventDefault(); e.stopImmediatePropagation();
+        IM.promptAdFree("You've used your 5 free file exports this month (personal use). Go unlimited — and unlock commercial use — for $5/year."); render(); return; }
+      bump("file"); render(); setTimeout(function(){ IM.showAdNow(); }, 400);
+    }, true); });
+
+    var up=document.getElementById("imStudioUpgrade");
+    if(up) up.addEventListener("click", function(){ if(window.IM) IM.buyYear(); });
+    // keep the counts fresh whenever the Export menu is opened, and once Pro state loads
+    var menuBtn=document.querySelector("[data-export-menu]");
+    if(menuBtn) menuBtn.addEventListener("click", function(){ setTimeout(render,0); });
+    render(); setTimeout(render,800); setTimeout(render,2000);
   }
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded", wire); else wire();
 })();
