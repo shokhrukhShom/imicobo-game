@@ -1,2 +1,10 @@
 .env
 imicobo.db
+__pycache__/
+*.pyc
+yt_cache.json
+beta/bg_animation/*
+beta/character/*
+beta/songs/*
+!beta/**/README*
+!beta/songs/_example_format/
