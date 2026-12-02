@@ -259,7 +259,6 @@
 
 <header class="hero">
   <h1>YouTube Karaoke</h1>
-  <p>5 free songs a day · pick a song and the words are on screen.</p>
   <form class="search" onsubmit="return doSearch(event)">
     <input id="q" type="search" placeholder="Search any song…  e.g. Bohemian Rhapsody" autocomplete="off">
     <button type="submit">Search</button>
@@ -873,8 +872,8 @@ const MIC = (() => {
       await ensureRoom();
       g('pairCode').textContent=myCode;
       g('pairCode').classList.remove('wait');
-      try{ g('pairQR').innerHTML=QR.svg(`${location.origin}/j?c=${myCode}`,200); g('pairQR').classList.add('show'); }catch(_){}
-      try{ g('pairMicLink').href = '/mic.html?c=' + myCode; }catch(_){}
+      try{ g('pairQR').innerHTML=QR.svg(`${location.origin}/mic.html?c=${myCode}&yt=1`,200); g('pairQR').classList.add('show'); }catch(_){}
+      try{ g('pairMicLink').href = '/mic.html?c=' + myCode + '&yt=1'; }catch(_){}
       renderRoster();
     }catch(e){ g('pairHint').textContent='Relay not reachable — is the server running?'; }
   }

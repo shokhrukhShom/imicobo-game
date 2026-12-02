@@ -87,6 +87,7 @@
         <label class="vol">🔊 Volume <input type="range" id="vol" min="0.5" max="4" step="0.05" value="1.8"></label>
       </div>
       <div class="state" id="state">Connecting…</div>
+      <button class="ghost" id="muteBtn" onclick="toggleMute()">🔇 Mute</button>
       <button class="ghost" onclick="leave()">Leave</button>
     </div>
   </div>
@@ -187,9 +188,11 @@ async function join(){
     // live view themed to the character
     $('form').classList.add('hide'); $('live').classList.add('show'); $('title').textContent='Microphone';
     $('singAs').textContent='Singing as '+nameVal();
-    const ri=$('ringImg'); ri.style.display=''; ri.dataset.id=sel.id; ri.dataset.a='0';
-    ri.onerror=()=>{ imgFallback(ri); if(ri.style.display==='none') $('ringEmoji').style.display='block'; };
-    ri.src=charPath(sel);
+    const ri=$('ringImg');
+    if(YT){ ri.style.display='none'; $('ringEmoji').style.display='block'; }   // no characters in YouTube Karaoke — show a plain mic
+    else { ri.style.display=''; ri.dataset.id=sel.id; ri.dataset.a='0';
+      ri.onerror=()=>{ imgFallback(ri); if(ri.style.display==='none') $('ringEmoji').style.display='block'; };
+      ri.src=charPath(sel); }
     const offer=await pc.createOffer(); offer.sdp=tuneOpus(offer.sdp); await pc.setLocalDescription(offer);
     try{ const snd=pc.getSenders().find(s=>s.track&&s.track.kind==='audio');   // prioritize the voice (matches /mic.html)
       if(snd){ const pr=snd.getParameters(); if(!pr.encodings||!pr.encodings.length) pr.encodings=[{}];
@@ -252,12 +255,17 @@ function iceDone(pc){ return new Promise(res=>{ if(pc.iceGatheringState==='compl
   pc.addEventListener('icegatheringstatechange',c); setTimeout(res,3000); }); }
 
 function toggleMute(){ muted=!muted; if(stream) stream.getAudioTracks().forEach(t=>t.enabled=!muted);
-  $('ring').classList.toggle('muted',muted); }
+  $('ring').classList.toggle('muted',muted);
+  const b=$('muteBtn'); if(b) b.textContent = muted ? '🔈 Unmute' : '🔇 Mute'; }
 async function leave(){ if(code&&micID){ try{ await fetch(`/cancel?code=${code}&mic=${micID}`,{method:'POST'}); }catch(_){} }
   try{ pc&&pc.close(); }catch(_){} if(stream) stream.getTracks().forEach(t=>t.stop());
   if(sendTimer) clearInterval(sendTimer); if(meterRAF) cancelAnimationFrame(meterRAF); location.reload(); }
 
 /* ---- init (after all declarations so nothing is read before it exists) ---- */
+const YT = new URLSearchParams(location.search).get('yt')==='1';   // YouTube Karaoke mic: no character picker
+if(YT){ const pl=document.querySelector('.pick-lbl'); if(pl) pl.style.display='none';
+  $('chars').style.display='none'; $('title').textContent='Sing from this phone';
+  const sb=document.querySelector('.sub'); if(sb) sb.textContent='This device becomes a wireless microphone for the screen.'; }
 applyAccent(); renderChars(); renderPresets(); $('name').value=sel.name;
 $('name').addEventListener('input',()=>{ nameEdited=true; });
 $('vol').addEventListener('input',e=>{ VOL=+e.target.value; if(master) master.gain.value=VOL; });
