@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>iMicobo Karaoke</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#05070a">
+<style>
+  :root{--bg:#0a0c10;--panel:#141922;--panel2:#1b2230;--line:#2a3340;--ink:#e8eef5;--dim:#8593a5;
+    --accent:#5eead4;--accent2:#22d3ee;--gold:#fcd34d}
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    min-height:100vh;display:flex;flex-direction:column;overflow-x:hidden}
+  .bg{position:fixed;inset:0;z-index:0;overflow:hidden;background:radial-gradient(circle at 30% 12%,#102236,#070b12 60%)}
+  .bg::before,.bg::after{content:'';position:absolute;width:62vmax;height:62vmax;border-radius:50%;filter:blur(60px);opacity:.4;will-change:transform}
+  .bg::before{background:#1e6b8c;left:-14vmax;top:-16vmax;animation:d1 28s ease-in-out infinite alternate}
+  .bg::after{background:#6b2e8c;right:-14vmax;bottom:-16vmax;animation:d2 34s ease-in-out infinite alternate}
+  @keyframes d1{to{transform:translate(24vmax,18vmax)}}
+  @keyframes d2{to{transform:translate(-22vmax,-14vmax)}}
+
+  .wrap{position:relative;z-index:1;flex:1;width:100%;max-width:1040px;margin:0 auto;padding:46px 20px 26px;display:flex;flex-direction:column}
+  .brand{font-size:13px;letter-spacing:4px;text-transform:uppercase;color:var(--dim)}
+  h1{font-size:clamp(34px,6vw,58px);font-weight:800;margin:6px 0 6px;line-height:1.05}
+  .sub{color:var(--dim);font-size:clamp(15px,2vw,18px);margin:0 0 30px;max-width:560px}
+
+  a.card{display:block;text-decoration:none;color:var(--ink);background:var(--panel);border:1px solid var(--line);
+    border-radius:22px;overflow:hidden;position:relative;transition:.16s}
+  a.card:hover{transform:translateY(-4px);border-color:var(--accent)}
+  .card .glow{position:absolute;inset:0;z-index:0;opacity:.16;background:radial-gradient(circle at 85% -10%,var(--g,#5eead4),transparent 55%)}
+  .card .in{position:relative;z-index:1}
+
+  /* hero game card */
+  .hero{padding:30px 28px;margin-bottom:16px}
+  .hero .ic{font-size:52px;line-height:1}
+  .hero .ct{font-size:clamp(24px,3.6vw,34px);font-weight:800;margin:10px 0 6px}
+  .hero .cd{color:var(--dim);font-size:16px;max-width:620px}
+  .hero .go{display:inline-block;margin-top:16px;background:var(--accent);color:#06231f;font-weight:800;
+    border-radius:12px;padding:12px 22px;font-size:15px}
+  .hero{--g:#4ade80}
+
+  .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+  .mini{padding:22px 20px}
+  .mini .ic{font-size:36px}
+  .mini .ct{font-size:19px;font-weight:800;margin:8px 0 4px}
+  .mini .cd{color:var(--dim);font-size:14px}
+  .mini .go{color:var(--accent);font-weight:700;font-size:14px;margin-top:10px;display:inline-block}
+  .yt{--g:#f87171}.studio{--g:#22d3ee}
+
+  html.adfree .ad-banner{display:none !important}
+  .ad-banner{position:relative;z-index:1;max-width:1040px;margin:26px auto 0;padding:0 20px;display:flex;justify-content:center}
+  .house-ad{width:100%;max-width:728px;border:1px dashed var(--line);border-radius:12px;padding:14px;text-align:center;color:var(--dim);font-size:14px;background:var(--panel)}
+  .house-ad a{color:var(--accent);text-decoration:none;font-weight:700}
+  footer{position:relative;z-index:1;text-align:center;color:var(--dim);font-size:12.5px;padding:22px}
+  footer a{color:var(--dim);text-decoration:none;margin:0 8px}
+  footer a:hover{color:var(--accent)}
+</style>
+</head>
+<body>
+  <div class="bg"></div>
+  <div class="wrap">
+    <div id="imTop" style="position:absolute;top:18px;right:20px;z-index:2"></div>
+    <div class="brand">iMicobo</div>
+    <h1>Karaoke</h1>
+    <p class="sub">Turn any screen into a karaoke night. Phones are the mics — no app to install.</p>
+
+    <a class="card hero" href="/game.html">
+      <div class="glow"></div>
+      <div class="in">
+        <div class="ic">🎤</div>
+        <div class="ct">Karaoke Game</div>
+        <div class="cd">The main event. Scan to turn phones into mics, then sing scored songs solo or battle up to 6 friends — live pitch, combos, cute characters and a winner screen. Record your session and download the video.</div>
+        <span class="go">Play now →</span>
+      </div>
+    </a>
+
+    <div class="row">
+      <a class="card mini yt" href="/youtube.html">
+        <div class="glow"></div>
+        <div class="in">
+          <div class="ic">📺</div>
+          <div class="ct">YouTube Karaoke</div>
+          <div class="cd">Sing along to any karaoke video from YouTube, words on screen. Just for fun — no scoring.</div>
+          <span class="go">Open →</span>
+        </div>
+      </a>
+
+      <a class="card mini studio" href="/studio.html">
+        <div class="glow"></div>
+        <div class="in">
+          <div class="ic">🎛️</div>
+          <div class="ct">Karaoke Studio</div>
+          <div class="cd">Make your own karaoke: split vocals, sync lyrics, extract the melody, and export a song for the game.</div>
+          <span class="go">Create →</span>
+        </div>
+      </a>
+    </div>
+  </div>
+
+  <div class="ad-banner" id="homeBanner"></div>
+
+  <footer>
+    <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a> · <span>© 2026 iMicobo</span>
+  </footer>
+  <script src="/imicobo.js"></script>
+  <script>IM.refresh().then(()=>IM.mountBanner(document.getElementById('homeBanner')));</script>
+</body>
+</html>

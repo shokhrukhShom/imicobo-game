@@ -1,16 +1,2 @@
-# Media managed via SFTP, not git
-beta/songs/*
-beta/bg_animation/*
-beta/character/*
-!beta/songs/README.md
-!beta/character/README.txt
-!beta/bg_animation/README.txt
-
-
-# youtube search history cache
-yt_cache.json
-
-
-__pycache__/
-*.pyc
-.DS_Store
+.env
+imicobo.db

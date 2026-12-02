@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>iMicobo — Architecture</title>
+<style>
+  :root{--bg:#0a0c10;--panel:#141922;--panel2:#1b2230;--line:#2a3340;--ink:#e8eef5;
+        --dim:#8593a5;--accent:#5eead4;--accent2:#22d3ee;--warn:#fbbf24}
+  *{box-sizing:border-box} html,body{margin:0;background:var(--bg)}
+  body{font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);
+       display:grid;place-items:center;min-height:100vh;padding:20px}
+  .wrap{width:min(1000px,100%)}
+  svg{width:100%;height:auto;display:block}
+</style>
+</head>
+<body>
+<div class="wrap">
+<svg viewBox="0 0 980 700" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif">
+  <defs>
+    <marker id="arr" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L7,3 L0,6 Z" fill="#8593a5"/>
+    </marker>
+    <marker id="arrA" markerWidth="9" markerHeight="9" refX="4" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L7,3 L0,6 Z" fill="#5eead4"/>
+    </marker>
+    <marker id="arrAb" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L7,3 L0,6 Z" fill="#5eead4"/>
+    </marker>
+    <style>
+      .box{fill:#141922;stroke:#2a3340;stroke-width:1.5;rx:12}
+      .t{fill:#e8eef5} .d{fill:#8593a5} .a{fill:#5eead4} .w{fill:#fbbf24}
+      .hdr{fill:#8593a5;font-size:12px;letter-spacing:2px;font-weight:700}
+      .title{font-weight:700} .mono{font-family:ui-monospace,Menlo,monospace}
+      .ln{stroke:#8593a5;stroke-width:1.6;fill:none}
+      .lnA{stroke:#5eead4;stroke-width:1.8;fill:none}
+      .lbl{fill:#8593a5;font-size:11.5px}
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="980" height="700" fill="#0a0c10"/>
+  <text x="34" y="40" class="t title" font-size="23">iMicobo — System Architecture</text>
+  <text x="34" y="62" class="d" font-size="13">One Python process · SQLite for durable data · audio goes phone-to-screen directly</text>
+
+  <!-- ===================== DEVICES ===================== -->
+  <text x="34" y="96" class="hdr">YOUR DEVICES</text>
+
+  <!-- P2P audio arc between phone and screen -->
+  <path class="lnA" stroke-dasharray="6 5" d="M150,110 C215,92 345,92 410,110" marker-end="url(#arrAb)" marker-start="url(#arrAb)"/>
+  <text x="440" y="90" text-anchor="middle" class="a" font-size="12">🎤 audio · WebRTC peer-to-peer — never touches the server</text>
+
+  <rect class="box" x="34" y="110" width="232" height="66"/>
+  <text x="50" y="140" class="t title" font-size="15">📱 Phone</text>
+  <text x="50" y="160" class="d" font-size="12.5">the microphone (iOS app or browser)</text>
+
+  <rect class="box" x="294" y="110" width="232" height="66"/>
+  <text x="310" y="140" class="t title" font-size="15">📺 / 💻 Screen</text>
+  <text x="310" y="160" class="d" font-size="12.5">receiver · shows lyrics, plays sound</text>
+
+  <rect class="box" x="554" y="110" width="206" height="66"/>
+  <text x="570" y="140" class="t title" font-size="15">🌐 Browser mic</text>
+  <text x="570" y="160" class="d" font-size="12.5">a laptop as a 2nd mic</text>
+
+  <!-- devices -> caddy -->
+  <path class="ln" d="M150,176 L150,214" marker-end="url(#arr)"/>
+  <path class="ln" d="M410,176 L410,214" marker-end="url(#arr)"/>
+  <path class="ln" d="M657,176 L657,214" marker-end="url(#arr)"/>
+  <text x="760" y="200" text-anchor="end" class="lbl">HTTPS · signaling + API</text>
+
+  <!-- ===================== EDGE ===================== -->
+  <rect class="box" x="34" y="214" width="726" height="46" style="fill:#1b2230"/>
+  <text x="397" y="242" text-anchor="middle" class="t" font-size="14">Caddy — HTTPS + reverse proxy&#160;&#160;·&#160;&#160;Hetzner VPS (systemd service)</text>
+  <path class="ln" d="M397,260 L397,300" marker-end="url(#arr)"/>
+
+  <!-- ===================== SERVER ===================== -->
+  <text x="34" y="296" class="hdr">SERVER</text>
+  <rect x="34" y="300" width="726" height="156" rx="14" fill="none" stroke="#5eead4" stroke-width="1.5" stroke-dasharray="7 5"/>
+  <text x="50" y="324" class="a mono" font-size="13.5">relay.py — one Python process (stdlib http.server, no framework)</text>
+
+  <rect class="box" x="50" y="340" width="222" height="102"/>
+  <text x="64" y="366" class="t title" font-size="14">Signaling</text>
+  <text x="64" y="388" class="d" font-size="12.5">pairing codes</text>
+  <text x="64" y="408" class="d" font-size="12.5">offer / answer relay</text>
+  <text x="64" y="428" class="d" font-size="12.5">(sets up the P2P link)</text>
+
+  <rect class="box" x="286" y="340" width="206" height="102"/>
+  <text x="300" y="366" class="t title" font-size="14">Karaoke lookups</text>
+  <text x="300" y="388" class="d mono" font-size="12">/resolve /search</text>
+  <text x="300" y="408" class="d mono" font-size="12">/art</text>
+  <text x="300" y="428" class="d" font-size="12.5">+ result cache</text>
+
+  <rect class="box" x="506" y="340" width="238" height="102"/>
+  <text x="520" y="366" class="t title" font-size="14">Accounts &amp; paywall</text>
+  <text x="520" y="388" class="d" font-size="12.5">sign-in · verify · reset</text>
+  <text x="520" y="408" class="d" font-size="12.5">Stripe checkout</text>
+  <text x="520" y="428" class="d" font-size="12.5">entitlement check</text>
+
+  <!-- ===================== EXTERNAL ===================== -->
+  <text x="800" y="296" class="hdr">EXTERNAL</text>
+  <rect class="box" x="800" y="300" width="156" height="156"/>
+  <text x="816" y="324" class="a title" font-size="13">External services</text>
+  <text x="816" y="350" class="t" font-size="12.5">Stripe</text>
+  <text x="816" y="366" class="d" font-size="11">payments</text>
+  <text x="816" y="388" class="t" font-size="12.5">Google</text>
+  <text x="816" y="404" class="d" font-size="11">sign-in verify</text>
+  <text x="816" y="426" class="t" font-size="12.5">YouTube + iTunes</text>
+  <text x="816" y="442" class="d" font-size="11">songs + art</text>
+  <line x1="816" y1="452" x2="940" y2="452" stroke="#2a3340"/>
+  <path class="ln" d="M760,378 L800,378" marker-end="url(#arr)"/>
+  <text x="780" y="372" text-anchor="middle" class="lbl">HTTPS out</text>
+
+  <!-- SMTP sits just under the external box -->
+  <rect class="box" x="800" y="468" width="156" height="46"/>
+  <text x="816" y="490" class="t" font-size="12.5">Hostinger SMTP</text>
+  <text x="816" y="506" class="d" font-size="11">verify + reset email</text>
+  <path class="ln" d="M744,442 C790,470 790,480 800,487" marker-end="url(#arr)"/>
+
+  <!-- ===================== DATA ===================== -->
+  <text x="34" y="492" class="hdr">DATA</text>
+
+  <rect class="box" x="34" y="500" width="250" height="124"/>
+  <text x="50" y="526" class="w title" font-size="14">In-memory (ephemeral)</text>
+  <text x="50" y="550" class="d" font-size="12.5">• live mic rooms</text>
+  <text x="50" y="570" class="d" font-size="12.5">• pending offers / answers</text>
+  <text x="50" y="600" class="d" font-size="11.5" font-style="italic">cleared on restart — that's fine</text>
+
+  <rect class="box" x="310" y="500" width="450" height="124"/>
+  <text x="326" y="526" class="a title" font-size="14">SQLite — imicobo.db</text>
+  <text x="326" y="544" class="d" font-size="11.5">the source of truth · survives restarts</text>
+  <g font-size="12" class="mono">
+    <rect x="326" y="560" width="95" height="30" rx="8" fill="#1b2230" stroke="#2a3340"/>
+    <text x="373" y="580" text-anchor="middle" class="t">grants</text>
+    <rect x="431" y="560" width="95" height="30" rx="8" fill="#1b2230" stroke="#2a3340"/>
+    <text x="478" y="580" text-anchor="middle" class="t">users</text>
+    <rect x="536" y="560" width="95" height="30" rx="8" fill="#1b2230" stroke="#2a3340"/>
+    <text x="583" y="580" text-anchor="middle" class="t">tokens</text>
+    <rect x="641" y="560" width="103" height="30" rx="8" fill="#1b2230" stroke="#2a3340"/>
+    <text x="692" y="580" text-anchor="middle" class="t">consents</text>
+  </g>
+  <text x="326" y="612" class="d" font-size="11">grants = who paid · users = email+hashed pw · tokens = email links · consents = opt-in</text>
+
+  <!-- module -> data arrows -->
+  <path class="ln" d="M161,442 L161,500" marker-end="url(#arr)"/>
+  <text x="168" y="474" class="lbl">rooms</text>
+  <path class="ln" d="M620,442 C620,470 560,478 545,500" marker-end="url(#arr)"/>
+  <text x="600" y="474" text-anchor="middle" class="lbl">reads / writes</text>
+
+  <!-- ===================== FOOTNOTE ===================== -->
+  <line x1="34" y1="648" x2="760" y2="648" stroke="#2a3340"/>
+  <text x="34" y="670" class="d" font-size="12">Login cookie holds only your email (signed). Every pass check re-reads SQLite — so a pass works on any device.</text>
+  <text x="34" y="688" class="a" font-size="12">— — dashed = peer-to-peer audio  ·  solid = HTTPS request/response</text>
+</svg>
+</div>
+</body>
+</html>
