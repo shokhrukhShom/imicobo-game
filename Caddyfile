@@ -16,7 +16,7 @@ imicobo.com, www.imicobo.com {
     #     / (home), game, youtube, studio, the phone mic, qr.js, and everything
     #     under /beta/ (bg_animation, character, songs).
     @site {
-        path / /index.html /game.html /youtube.html /studio.html /mic.html /privacy.html /terms.html /qr.js /imicobo.js /favicon.svg /ads.txt /robots.txt /sitemap.xml /og.png /beta/* /ads/*
+        path / /index.html /game.html /youtube.html /studio.html /mic.html /privacy.html /terms.html /qr.js /imicobo.js /favicon.svg /ads.txt /robots.txt /sitemap.xml /og.png /BingSiteAuth.xml /beta/* /ads/*
     }
     handle @site {
         root * /opt/imicobo
