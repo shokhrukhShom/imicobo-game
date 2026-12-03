@@ -9,8 +9,6 @@
    - Call IM.songFinished() when a song ends (every Nth shows the ad). */
 window.IM = (function () {
   // ===== CONFIG ======================================================
-  const ADSENSE_CLIENT = "ca-pub-7486840016944841";   // AdSense publisher ID
-  const BANNER_SLOT    = "";   // paste your banner slot id
   const AD_VIDEOS      = [];    // e.g. ["/ads/promo1.mp4"] — else a house card shows
   const SONGS_PER_AD   = 4;
   const AD_SECONDS     = 5;
@@ -231,11 +229,8 @@ window.IM = (function () {
   /* ---------- banner ---------- */
   function mountBanner(el){ if(!el) return; if(adFree){ el.style.display="none"; return; }
     el.classList.add("ad-banner");
-    if(ADSENSE_CLIENT&&BANNER_SLOT){
-      if(!document.querySelector('script[src*="adsbygoogle.js"]')){ const sc=document.createElement("script"); sc.async=true; sc.crossOrigin="anonymous"; sc.src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client="+ADSENSE_CLIENT; document.head.appendChild(sc); }
-      el.innerHTML='<ins class="adsbygoogle" style="display:block;width:100%" data-ad-client="'+ADSENSE_CLIENT+'" data-ad-slot="'+BANNER_SLOT+'" data-ad-format="auto" data-full-width-responsive="true"></ins>';
-      try{ (window.adsbygoogle=window.adsbygoogle||[]).push({}); }catch(_){}
-    } else { el.innerHTML='<div class="house-ad">🎤 Your ad here — <a onclick="IM.buyYear()">remove ads for '+YEAR_PRICE+'</a></div>'; }
+    // House ad only — no third-party ad scripts (AdSense removed site-wide).
+    el.innerHTML='<div class="house-ad">🎤 Your ad here — <a onclick="IM.buyYear()">remove ads for '+YEAR_PRICE+'</a></div>';
   }
 
   /* ---------- between-songs ad ---------- */
