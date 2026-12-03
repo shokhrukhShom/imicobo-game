@@ -476,13 +476,6 @@ function whenReady(a){ return new Promise(res=>{ if(a.readyState>=3) return res(
 function whenCanPlay(a){ return new Promise(res=>{ if(a.readyState>=3) return res();   // playable (streams the rest while playing)
   const d=()=>{ a.removeEventListener('canplay',d); a.removeEventListener('loadeddata',d); res(); };
   a.addEventListener('canplay',d); a.addEventListener('loadeddata',d); }); }
-// resolve once `a` has buffered `secs` from the start (a head start), or can play through, or times out
-function bufferedTo(a, secs, timeoutMs){ return new Promise(res=>{ let done=false;
-  const finish=()=>{ if(done)return; done=true; a.removeEventListener('progress',chk); a.removeEventListener('canplaythrough',finish); a.removeEventListener('loadeddata',chk); clearTimeout(tm); res(); };
-  const chk=()=>{ try{ if(a.readyState>=4) return finish(); const d=a.duration||1e9, need=Math.min(secs,d-0.5);
-    for(let i=0;i<a.buffered.length;i++){ if(a.buffered.start(i)<=0.3 && a.buffered.end(i)>=need) return finish(); } }catch(_){} };
-  const tm=setTimeout(finish, timeoutMs||18000);
-  a.addEventListener('progress',chk); a.addEventListener('canplaythrough',finish); a.addEventListener('loadeddata',chk); chk(); }); }
 function wait(ms){ return new Promise(r=>setTimeout(r,ms)); }
 
 async function openSong(s){
@@ -499,26 +492,18 @@ async function openSong(s){
   }catch(e){ pitchData={notes:[],offset:0}; lrcWords=[]; cues=[]; }
   computeLaneRange(); resetGameState();
   requestAnimationFrame(()=>{ fitLane(); drawLane(0); });
-  // 2) STREAM the backing with a ~20s head start, then keep streaming while it plays —
-  //    fast to start, no full download. The original track loads in the background (it's
-  //    only needed for "Hear Original" / recording), so it never delays the start.
-  const HEAD=20;                                             // seconds to buffer before we begin
-  instrAudio=new Audio(s.instrument); instrAudio.preload='auto';
-  origAudio =new Audio(s.original);  origAudio.preload='auto';   // background; not awaited
+  // 2) STREAM the songs — start as soon as they're playable and keep streaming while playing.
+  instrAudio=new Audio(s.instrument); origAudio=new Audio(s.original); instrAudio.preload=origAudio.preload='auto';
   instrAudio.addEventListener('ended',onSongEnded);
   origAudio.addEventListener('ended',()=>{ if(referenceMode) finishSong(); });
   instrAudio.addEventListener('loadedmetadata',()=>{ $('seek').max=instrAudio.duration||0; updateTime(); });
   const prog={};
-  const setBar=()=>{ let ps=[]; for(const k in prog){ const {l,t}=prog[k]; if(t>0) ps.push(Math.min(1,l/t)); }
-    const pct=ps.length?Math.round(Math.min(...ps)*100):0;
-    $('loadingBar').style.width=pct+'%'; $('loadingText').textContent=pct>0?('Loading… '+pct+'%'):'Loading…'; };
+  const setBar=()=>{ let L=0,T=0; for(const k in prog){ L+=prog[k].l; T+=prog[k].t; }
+    if(T>0){ const pct=Math.min(100,Math.round(L/T*100)); $('loadingBar').style.width=pct+'%'; $('loadingText').textContent='Loading… '+pct+'%'; }
+    else { $('loadingBar').style.width='0%'; $('loadingText').textContent='Loading…'; } };
   const mk=k=>(l,t)=>{ prog[k]={l,t}; setBar(); };
-  const audioProg=()=>{ try{ let ahead=0; for(let i=0;i<instrAudio.buffered.length;i++){ if(instrAudio.buffered.start(i)<=0.3) ahead=Math.max(ahead,instrAudio.buffered.end(i)); }
-    const d=instrAudio.duration||1e9, need=Math.min(HEAD,d-0.5); prog.audio={l:Math.min(ahead,need),t:need}; setBar(); }catch(_){} };
-  instrAudio.addEventListener('progress',audioProg); instrAudio.addEventListener('loadeddata',audioProg);
   const vidJob = (bgMode==='animation') ? loadBgVideo(mk('video')) : Promise.resolve();
-  instrAudio.load(); origAudio.load();
-  await Promise.race([ Promise.all([ vidJob, bufferedTo(instrAudio,HEAD) ]), wait(25000) ]);
+  await Promise.race([ Promise.all([ vidJob, whenCanPlay(instrAudio), whenCanPlay(origAudio) ]), wait(30000) ]);
   if(song!==s) return;                                       // user navigated away while loading
   $('loading').classList.remove('show');
   showControls(); startPlay();
