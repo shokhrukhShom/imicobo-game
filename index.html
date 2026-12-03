@@ -92,6 +92,7 @@
   .lb-score{font:800 16px ui-monospace,monospace;color:var(--accent)}
   .lb-empty{padding:26px 16px;text-align:center;color:var(--dim);font-size:14px}
 </style>
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7486840016944841" crossorigin="anonymous"></script>
 </head>
 <body>
   <div class="bg"></div>
@@ -151,6 +152,20 @@
   </footer>
   <script src="/imicobo.js"></script>
   <script>IM.refresh().then(()=>IM.mountBanner(document.getElementById('homeBanner')));</script>
+  <script>
+  /* Warm the game's background animation into cache (same store game.html uses),
+     so the Karaoke Game starts instantly. Deferred + skipped on Data Saver. */
+  (function(){
+    try{
+      if(navigator.connection && navigator.connection.saveData) return;
+      if(!window.caches) return;
+      var U='/beta/bg_animation/bg_animation.mp4', C='imicobo-bg-v1';
+      var warm=function(){ caches.open(C).then(function(c){ c.match(U).then(function(hit){
+        if(hit) return; fetch(U).then(function(r){ if(r&&r.ok) c.put(U,r); }).catch(function(){}); }); }).catch(function(){}); };
+      if('requestIdleCallback' in window) requestIdleCallback(warm,{timeout:3000}); else setTimeout(warm,1500);
+    }catch(_){}
+  })();
+  </script>
   <script>
   (function(){
     var list=document.getElementById('lbList'); if(!list) return;

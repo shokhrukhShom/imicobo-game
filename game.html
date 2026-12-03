@@ -218,6 +218,7 @@
   <!-- No AdSense on the gameplay page: its auto-ads caused periodic freezing during songs.
        The game monetizes via the $5/yr upsell + the built-in 5s video ad every 4 songs.
        AdSense still runs on the home and YouTube pages. -->
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7486840016944841" crossorigin="anonymous"></script>
 </head>
 <body>
 <div class="soundgate" id="soundGate" onclick="kickAudio()">🔊 Tap to enable sound</div>
@@ -371,6 +372,8 @@ async function boot(){
   }catch(e){ $('code').textContent='relay?'; }
   loadLibrary();                 // songs are browsable right away
   initBgVideo(); applyBg();      // start buffering the bg video; show glow until it can play smoothly
+  // warm the animation into cache in the background, so the first song starts instantly
+  try{ if(!(navigator.connection&&navigator.connection.saveData)) setTimeout(()=>{ try{ loadBgVideo(); }catch(_){} }, 600); }catch(_){}
   try{ IM.mountBanner($('libBanner')); }catch(_){}   // banner (hidden for ad-free users)
 }
 /* Poll the relay for phones joining/leaving — ONE request at a time (never overlap),
