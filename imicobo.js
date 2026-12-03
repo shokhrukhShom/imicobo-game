@@ -126,7 +126,7 @@ window.IM = (function () {
     try{ me=await (await fetch("/api/me",{credentials:"same-origin"})).json(); }catch(_){ me={entitled:false}; }
     adFree = !!me.entitled && (!me.until || me.until>nowSec());
     document.documentElement.classList.toggle("adfree", adFree);
-    renderButton(); initGoogle();
+    renderButton();   // Google sign-in is loaded lazily (only when the Sign-in dialog opens)
     return me;
   }
   function isAdFree(){ return adFree; }
@@ -176,7 +176,7 @@ window.IM = (function () {
 
   /* ---------- modals ---------- */
   function openAuth(){ if(me.email) return openAccount(); authMode="signin"; applyMode(); msg("");
-    $("#imEmail").value=""; $("#imPass").value=""; $("#imAuth").classList.add("show"); initGoogle(); }
+    $("#imEmail").value=""; $("#imPass").value=""; $("#imAuth").classList.add("show"); loadGIS(); initGoogle(); }
   function openAccount(){ if(!me.email) return openAuth();
     $("#imAcctEmail").textContent=me.email||"—";
     $("#imAcctStatus").textContent=adFree?"Active ✓":"Not ad-free";
@@ -257,7 +257,7 @@ window.IM = (function () {
   }
 
   /* ---------- boot ---------- */
-  function boot(){ injectCSS(); injectDOM(); loadGIS(); refresh().then(handleWelcome); }
+  function boot(){ injectCSS(); injectDOM(); refresh().then(handleWelcome); }
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",boot); else boot();
 
   return { refresh, isAdFree, mountBanner, songFinished, showAdNow, promptAdFree, buyYear, openAuth, openAccount, signout };
