@@ -273,7 +273,7 @@
 
   <div id="playerPanel" class="hidden">
     <div class="stage" id="stage">
-      <video class="bg-vid" id="bgVid" muted loop playsinline preload="auto"></video>
+      <canvas class="bg-vid" id="bgCanvas"></canvas>
       <video class="bg-cam" id="bgCam" style="display:none" autoplay muted playsinline></video>
       <div class="bg-grad" id="bgGrad" style="display:none"></div>
       <div class="bg-dim"></div>
@@ -371,9 +371,7 @@ async function boot(){
     scheduledPoll();
   }catch(e){ $('code').textContent='relay?'; }
   loadLibrary();                 // songs are browsable right away
-  initBgVideo(); applyBg();      // start buffering the bg video; show glow until it can play smoothly
-  // warm the animation into cache in the background, so the first song starts instantly
-  try{ if(!(navigator.connection&&navigator.connection.saveData)) setTimeout(()=>{ try{ loadBgVideo(); }catch(_){} }, 600); }catch(_){}
+  applyBg();                     // JS canvas animation starts when a song opens (if Animation is selected)
   try{ IM.mountBanner($('libBanner')); }catch(_){}   // banner (hidden for ad-free users)
 }
 /* Poll the relay for phones joining/leaving — ONE request at a time (never overlap),
@@ -387,7 +385,7 @@ function pollDelay(){
 function scheduledPoll(){ clearTimeout(pollTimer);
   if(document.hidden) return;                                        // hidden tab → STOP polling entirely (WebRTC links stay up)
   pollTimer=setTimeout(async()=>{ try{ await pollRoom(); }catch(_){} scheduledPoll(); }, pollDelay()); }
-document.addEventListener('visibilitychange',()=>{ if(document.hidden) clearTimeout(pollTimer); else scheduledPoll(); });  // stop when hidden, resume on focus
+document.addEventListener('visibilitychange',()=>{ if(document.hidden){ clearTimeout(pollTimer); if(typeof Vortex!=='undefined') Vortex.stop(); } else { scheduledPoll(); if(typeof maybeRunVortex==='function') maybeRunVortex(); } });  // stop when hidden, resume on focus
 
 async function pollRoom(){
   if(!myCode||document.hidden) return; let s; try{ s=await (await fetch(`/session?code=${myCode}`)).json(); }catch(_){ return; }
@@ -515,13 +513,7 @@ async function openSong(s){
   instrAudio.addEventListener('ended',onSongEnded);
   origAudio.addEventListener('ended',()=>{ if(referenceMode) finishSong(); });
   instrAudio.addEventListener('loadedmetadata',()=>{ $('seek').max=instrAudio.duration||0; updateTime(); });
-  const prog={};
-  const setBar=()=>{ let L=0,T=0; for(const k in prog){ L+=prog[k].l; T+=prog[k].t; }
-    if(T>0){ const pct=Math.min(100,Math.round(L/T*100)); $('loadingBar').style.width=pct+'%'; $('loadingText').textContent='Loading… '+pct+'%'; }
-    else { $('loadingBar').style.width='0%'; $('loadingText').textContent='Loading…'; } };
-  const mk=k=>(l,t)=>{ prog[k]={l,t}; setBar(); };
-  const vidJob = (bgMode==='animation') ? loadBgVideo(mk('video')) : Promise.resolve();
-  await Promise.race([ Promise.all([ vidJob, whenCanPlay(instrAudio), whenCanPlay(origAudio) ]), wait(30000) ]);
+  await Promise.race([ Promise.all([ whenCanPlay(instrAudio), whenCanPlay(origAudio) ]), wait(30000) ]);
   if(song!==s) return;                                       // user navigated away while loading
   $('loading').classList.remove('show');
   showControls(); startPlay();
@@ -583,7 +575,7 @@ function songTime(){ const a=referenceMode?origAudio:instrAudio; return a?a.curr
 function togglePlay(){ if(!song) return; kickAudio();
   if(playing){ pausePlay(); return; } if(finished){ restartSong(); return; } startPlay(); }
 function startPlay(){ started=true; finished=false; referenceMode=false; $('resultOverlay').classList.add('hidden');
-  if(bgMode==='animation'&&bgReady){ try{ $('bgVid').play().catch(()=>{}); }catch(_){} } instrAudio.play().catch(refreshSoundGate); playing=true; $('playBtn').textContent='⏸';
+  maybeRunVortex(); instrAudio.play().catch(refreshSoundGate); playing=true; $('playBtn').textContent='⏸';
   lastT=performance.now()/1000; showControls(); setTimeout(refreshSoundGate,250); loop(); }
 function pausePlay(){ playing=false; $('playBtn').textContent='▶';
   try{ instrAudio.pause(); origAudio.pause(); }catch(_){} cancelAnimationFrame(rafId); rafId=null; showControls(); }
@@ -1073,7 +1065,7 @@ function recCover(g,vid,mirror){ const vw=vid.videoWidth||0, vh=vid.videoHeight|
   g.save(); if(mirror){ g.translate(recW,0); g.scale(-1,1); } try{ g.drawImage(vid,x,y,w,h); }catch(_){ g.restore(); return false; } g.restore(); return true; }
 function recBg(g){ g.fillStyle='#05070a'; g.fillRect(0,0,recW,recH);
   if(bgMode==='webcam'&&camStream){ if(recCover(g,$('bgCam'),true)) return; }
-  if(bgMode==='animation'&&bgReady){ if(recCover(g,$('bgVid'),false)) return; }
+  if(bgMode==='animation'){ const bc=$('bgCanvas'); if(bc&&bc.width){ try{ g.drawImage(bc,0,0,g.canvas.width,g.canvas.height); return; }catch(_){} } }
   if(bgMode==='dark') return;
   g.fillStyle='#070b12'; g.fillRect(0,0,recW,recH); const t=performance.now()/1000, R=Math.max(recW,recH)*0.5;
   recBlob(g, recW*0.22+Math.sin(t/13)*recW*0.08, recH*0.2+Math.cos(t/11)*recH*0.08, R, '30,107,140');
@@ -1102,72 +1094,103 @@ function toggleFS(){ const el=$('stage');
 document.addEventListener('fullscreenchange',()=>{ const fs=!!document.fullscreenElement; $('fsBtn').textContent=fs?'⤢':'⛶';
   requestAnimationFrame(()=>{ fitLane(); drawLane(songTime()-(pitchData.offset||0)-LAT); }); showControls(); });
 
-/* background mode: Animation (default) | Webcam | Glow (cheap animated gradient) | Dark. Persisted per screen. */
+/* background: Animation (JS canvas, no download) | Webcam | Glow (gradient) | Dark. Persisted per screen. */
 let bgMode = (()=>{ try{ let m=localStorage.getItem('imicobo.beta.bg')||'animation'; if(m==='video') m='animation'; return m; }catch(_){ return 'animation'; } })();
-let bgReady=false, camStream=null;
-const VIDEO_URL='/beta/bg_animation/bg_animation.mp4';
-let vidObjUrl=null, vidPromise=null, vidFailed=false;
-function bufferedAhead(v,secs){ try{ for(let i=0;i<v.buffered.length;i++){ if(v.buffered.start(i)<=0.35 && v.buffered.end(i)>=secs) return true; } }catch(_){} return v.readyState>=4; }
-function videoReadyCheck(){ const v=$('bgVid'); if(bgReady||!v||!v.src) return; if(bufferedAhead(v,8)){ bgReady=true; applyBg(); } }
-function initBgVideo(){ const v=$('bgVid'); if(!v) return;
-  ['progress','canplay','canplaythrough','loadeddata'].forEach(ev=>v.addEventListener(ev,videoReadyCheck));
-  v.addEventListener('waiting',()=>{ if(!vidObjUrl){ bgReady=false; applyBg(); } });  // streaming fallback only
-  v.addEventListener('playing',()=>{ bgReady=true; applyBg(); });
-}
-/* stream a file into a blob while reporting bytes (uses the browser HTTP cache → fast 2nd time) */
-function fetchBlobProgress(url, cb){
-  return fetch(url).then(resp=>{ if(!resp.ok) throw new Error('fetch '+resp.status+' '+url);
-    const total=+resp.headers.get('Content-Length')||0;
-    if(!resp.body||!resp.body.getReader) return resp.blob().then(b=>{ cb&&cb(b.size,b.size||1); return b; });
-    const reader=resp.body.getReader(); let loaded=0; const chunks=[];
-    return (function pump(){ return reader.read().then(({done,value})=>{ if(done) return new Blob(chunks);
-      chunks.push(value); loaded+=value.length; cb&&cb(loaded,total||loaded+1); return pump(); }); })(); });
-}
-/* load the animation once into persistent browser storage (Cache API) → instant on later visits.
-   Everything else (songs, lyrics) stays on the server and streams normally. */
-const BG_CACHE='imicobo-bg-v1';
-function loadBgVideo(onProg){
-  if(vidObjUrl){ onProg&&onProg(1,1); return Promise.resolve(); }
-  if(vidFailed){ onProg&&onProg(1,1); return Promise.resolve(); }   // known missing → skip, use Glow
-  if(vidPromise) return vidPromise;
-  vidPromise=(async()=>{
-    let blob=null;
-    try{
-      if(window.caches){ const c=await caches.open(BG_CACHE); const hit=await c.match(VIDEO_URL);
-        if(hit){ blob=await hit.blob(); onProg&&onProg(1,1); }                         // already stored → instant
-        else { blob=await fetchBlobProgress(VIDEO_URL,onProg); try{ await c.put(VIDEO_URL,new Response(blob)); }catch(_){} }  // first time → download + store
-      } else { blob=await fetchBlobProgress(VIDEO_URL,onProg); }
-    }catch(e){ blob=null; }                                          // missing (404) or offline — do NOT retry
-    if(blob){ vidObjUrl=URL.createObjectURL(blob); const v=$('bgVid'); v.src=vidObjUrl; try{ v.load(); }catch(_){} bgReady=true; applyBg(); }
-    else {                                                           // couldn't load the video: fall back to Glow, never point <video> at a 404
-      vidFailed=true; bgReady=false;
-      const v=$('bgVid'); try{ v.removeAttribute('src'); v.load(); }catch(_){}
-      if(bgMode==='animation'){ bgMode='glow'; try{ localStorage.setItem('imicobo.beta.bg','glow'); }catch(_){} }
-      applyBg(); onProg&&onProg(1,1);
+let camStream=null;
+
+/* ---- Animated background rendered in JS on a <canvas> — no video file, no download, no 404,
+        instant start. Runs only while a song is on screen and the tab is visible; ~30fps to spare CPU. ---- */
+const Vortex = (()=>{
+  let cv,ctx,raf=0,running=false,W,H,DPR,cx,cy,focal,last=0,t=0,camZ=0,sparks=null,acc=0;
+  const RINGS=56,GAP=0.68,DEPTH=RINGS*GAP,SPEED=1.05,TWIST=0.018,SWAY=0.015;
+  const CYAN=[0,245,255],MAGENTA=[255,25,165],VIOLET=[155,65,255];
+  const rgba=(c,a)=>`rgba(${c[0]},${c[1]},${c[2]},${a})`;
+  const mixWhite=(c,k)=>c.map(v=>Math.round(v+(255-v)*k));
+  const lerp=(a,b,x)=>a+(b-a)*x, lerpPt=(p1,p2,x)=>[lerp(p1[0],p2[0],x),lerp(p1[1],p2[1],x)];
+  const smooth=(a,b,x)=>{const k=Math.min(1,Math.max(0,(x-a)/(b-a)));return k*k*(3-2*k);};
+  function newSpark(z){const a=Math.random()*Math.PI*2,r=0.25+Math.random()*1.15,pal=[CYAN,MAGENTA,VIOLET];return{a,r,z,c:pal[(Math.random()*pal.length)|0]};}
+  function resize(){ if(!cv) return; DPR=Math.min(window.devicePixelRatio||1,1.5);
+    const r=cv.getBoundingClientRect(); W=cv.width=Math.max(2,Math.round((r.width||innerWidth)*DPR)); H=cv.height=Math.max(2,Math.round((r.height||innerHeight)*DPR)); focal=Math.max(W,H)*0.62; }
+  function triPts(r,rot){const p=[];for(let k=0;k<3;k++){const a=rot-Math.PI/2+k*(Math.PI*2/3);p.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r]);}return p;}
+  function tracePoly(p){ctx.moveTo(p[0][0],p[0][1]);ctx.lineTo(p[1][0],p[1][1]);ctx.lineTo(p[2][0],p[2][1]);ctx.closePath();}
+  function drawWallPanel(fA,fB,bA,bB,col,alpha,w){ ctx.save(); ctx.globalCompositeOperation='lighter';
+    ctx.beginPath(); ctx.moveTo(fA[0],fA[1]); ctx.lineTo(fB[0],fB[1]); ctx.lineTo(bB[0],bB[1]); ctx.lineTo(bA[0],bA[1]); ctx.closePath();
+    ctx.fillStyle=rgba(col,0.22*alpha); ctx.fill();
+    ctx.strokeStyle=rgba(col,0.35*alpha); ctx.lineWidth=w*3.2; ctx.stroke();
+    ctx.strokeStyle=rgba(mixWhite(col,0.65),0.92*alpha); ctx.lineWidth=w*0.95; ctx.stroke(); ctx.restore(); }
+  function render(dt){
+    camZ+=SPEED*(1+0.15*Math.sin(t*0.45))*dt;
+    cx=W*0.5+Math.sin(t*0.32)*W*SWAY; cy=H*0.53+Math.cos(t*0.24)*H*SWAY;
+    ctx.globalCompositeOperation='source-over'; ctx.fillStyle='rgba(8,1,18,0.48)'; ctx.fillRect(0,0,W,H);
+    const cg=ctx.createRadialGradient(cx,cy,0,cx,cy,Math.min(W,H)*0.38);
+    cg.addColorStop(0,'rgba(225,250,255,0.75)'); cg.addColorStop(0.14,'rgba(0,245,255,0.32)'); cg.addColorStop(0.35,'rgba(255,25,165,0.18)'); cg.addColorStop(1,'rgba(20,0,45,0)');
+    ctx.fillStyle=cg; ctx.fillRect(0,0,W,H);
+    const rings=[];
+    for(let i=0;i<RINGS;i++){ const d=((i*GAP-camZ)%DEPTH+DEPTH)%DEPTH; if(d<0.14) continue; const idx=Math.floor((camZ+d)/GAP+0.5); rings.push({d,idx}); }
+    rings.sort((a,b)=>b.d-a.d);
+    for(const R of rings){ R.r=focal/R.d; R.rot=Math.pow(R.d,1.15)*TWIST+Math.sin(t*0.25)*0.035;
+      R.alpha=smooth(0.14,0.85,R.d)*(1-smooth(DEPTH*0.72,DEPTH,R.d)); R.far=smooth(3.5,DEPTH*0.8,R.d); R.pts=triPts(R.r,R.rot); }
+    ctx.globalCompositeOperation='source-over'; ctx.lineJoin='miter';
+    for(let k=0;k<rings.length;k++){ const R=rings[k]; if(R.alpha<=0.01) continue;
+      const inner=triPts(R.r*0.88,R.rot); ctx.beginPath(); tracePoly(R.pts); tracePoly([inner[0],inner[2],inner[1]]);
+      const shade=0.25+0.65*(1-R.far); ctx.fillStyle=`rgba(${Math.round(38*shade+12)},${Math.round(16*shade+6)},${Math.round(68*shade+20)},${0.92*R.alpha})`; ctx.fill();
+      ctx.strokeStyle=`rgba(175,130,235,${0.32*R.alpha})`; ctx.lineWidth=Math.max(0.6,R.r*0.005); ctx.beginPath(); tracePoly(R.pts); ctx.stroke();
+      const F=rings[k-1];
+      if(F){ const w=Math.max(0.8,R.r*0.014);
+        ctx.strokeStyle=`rgba(55,28,95,${0.8*R.alpha})`; ctx.lineWidth=w*1.4; ctx.beginPath();
+        for(let v=0;v<3;v++){ ctx.moveTo(R.pts[v][0],R.pts[v][1]); ctx.lineTo(F.pts[v][0],F.pts[v][1]); } ctx.stroke();
+        ctx.strokeStyle=`rgba(95,55,145,${0.45*R.alpha})`; ctx.lineWidth=w*0.7; ctx.beginPath();
+        for(let side=0;side<3;side++){ const next=(side+1)%3;
+          for(let b=0;b<3;b++){ const t1=b/3,t2=(b+1)/3;
+            const p1=lerpPt(R.pts[side],R.pts[next],t1), p2=lerpPt(R.pts[side],R.pts[next],t2), p3=lerpPt(F.pts[side],F.pts[next],t2), p4=lerpPt(F.pts[side],F.pts[next],t1);
+            if((R.idx+b)%2===0){ ctx.moveTo(p1[0],p1[1]); ctx.lineTo(p3[0],p3[1]); } else { ctx.moveTo(p2[0],p2[1]); ctx.lineTo(p4[0],p4[1]); } } } ctx.stroke();
+        const id=((R.idx%12)+12)%12, pa=R.alpha*(0.8+0.2*Math.sin(t*2.2+R.idx*0.7));
+        if(id%3===0||id%5===1){ drawWallPanel(R.pts[2],R.pts[0],F.pts[2],F.pts[0], id%3===0?CYAN:MAGENTA, pa, w); }
+        if(id%3===1||id%4===2){ drawWallPanel(R.pts[0],R.pts[1],F.pts[0],F.pts[1], id%3===1?MAGENTA:CYAN, pa, w); }
+        if(id%3===2){ const bA=lerpPt(R.pts[1],F.pts[1],0.32), bB=lerpPt(R.pts[2],F.pts[2],0.32); drawWallPanel(R.pts[1],R.pts[2],bA,bB, id%6===2?CYAN:MAGENTA, pa*1.15, w*1.2); } }
     }
-  })();
-  return vidPromise;
-}
+    ctx.globalCompositeOperation='lighter';
+    for(const R of rings){ if(R.alpha<=0.01) continue; const neon=triPts(R.r*0.91,R.rot); const w=Math.max(0.7,R.r*0.008); const col=((R.idx%2)===0)?CYAN:MAGENTA;
+      ctx.beginPath(); tracePoly(neon); ctx.strokeStyle=rgba(col,0.14*R.alpha); ctx.lineWidth=w*4.5; ctx.stroke();
+      ctx.strokeStyle=rgba(mixWhite(col,0.55),0.78*R.alpha); ctx.lineWidth=w; ctx.stroke(); }
+    for(const s of sparks){ const z0=s.z; s.z-=SPEED*2.8*dt; if(s.z<0.16) Object.assign(s,newSpark(DEPTH));
+      const a0=s.a+Math.pow(z0,1.15)*TWIST+Math.sin(t*0.25)*0.035, a1=s.a+Math.pow(s.z,1.15)*TWIST+Math.sin(t*0.25)*0.035;
+      const x0=cx+Math.cos(a0)*s.r*focal/z0, y0=cy+Math.sin(a0)*s.r*focal/z0, x1=cx+Math.cos(a1)*s.r*focal/s.z, y1=cy+Math.sin(a1)*s.r*focal/s.z;
+      const al=smooth(DEPTH,DEPTH*0.55,s.z); ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(x1,y1);
+      ctx.strokeStyle=rgba(mixWhite(s.c,0.5),0.75*al); ctx.lineWidth=Math.max(1,2.2*DPR/s.z); ctx.stroke(); }
+  }
+  function frame(now){ if(!running) return;
+    if(document.hidden||bgMode!=='animation'||!playerVisible()){ running=false; raf=0; return; }   // self-stop when not needed
+    const dt=Math.min(0.05,(now-last)/1000); last=now; acc+=dt;
+    if(acc>=0.030){ t+=acc; render(Math.min(0.05,acc)); acc=0; }     // throttle to ~30fps background
+    raf=requestAnimationFrame(frame); }
+  function start(){ cv=document.getElementById('bgCanvas'); if(!cv) return; ctx=cv.getContext('2d'); if(!ctx) return;
+    if(running) return; resize(); if(!sparks) sparks=Array.from({length:140},()=>newSpark(Math.random()*DEPTH));
+    running=true; last=performance.now(); acc=0; raf=requestAnimationFrame(frame); }
+  function stop(){ running=false; if(raf) cancelAnimationFrame(raf); raf=0; }
+  addEventListener('resize',()=>{ if(running) resize(); });
+  return {start,stop,resize,isRunning:()=>running};
+})();
+function playerVisible(){ const p=$('playerPanel'); return !!(p&&!p.classList.contains('hidden')); }
+function maybeRunVortex(){ if(bgMode==='animation'&&playerVisible()&&!document.hidden) Vortex.start(); else Vortex.stop(); }
+
 async function startCam(){ if(camStream) return true;
   try{ camStream=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720}},audio:false});
     const c=$('bgCam'); c.srcObject=camStream; await c.play().catch(()=>{}); return true; }catch(e){ return false; } }
 function stopCam(){ if(camStream){ try{ camStream.getTracks().forEach(t=>t.stop()); }catch(_){} camStream=null; } try{ $('bgCam').srcObject=null; }catch(_){} }
-function applyBg(){ const v=$('bgVid'), gr=$('bgGrad'), cam=$('bgCam'), sel=$('bgSel'); if(!v||!gr) return;
+
+function applyBg(){ const cv=$('bgCanvas'), gr=$('bgGrad'), cam=$('bgCam'), sel=$('bgSel'); if(!gr) return;
   if(sel) sel.value=bgMode;
   if(bgMode!=='webcam'){ if(cam) cam.style.display='none'; stopCam(); }
-  if(bgMode==='animation'){
-    if(bgReady){ v.style.display=''; gr.style.display='none'; try{ v.play().catch(()=>{}); }catch(_){} }
-    else { v.style.display='none'; try{ v.pause(); }catch(_){} gr.style.display=''; }   // buffering → glow placeholder
-    return;
-  }
-  try{ v.pause(); }catch(_){} v.style.display='none';
+  if(bgMode==='animation'){ if(cv) cv.style.display=''; gr.style.display='none'; maybeRunVortex(); return; }
+  Vortex.stop(); if(cv) cv.style.display='none';
   if(bgMode==='glow'){ gr.style.display=''; }
   else if(bgMode==='dark'){ gr.style.display='none'; }
   else if(bgMode==='webcam'){ gr.style.display='';     // glow while the camera warms up / asks permission
     startCam().then(ok=>{ if(bgMode!=='webcam') return; if(ok){ cam.style.display=''; gr.style.display='none'; } else { setBg('glow'); } });
   }
 }
-function setBg(m){ bgMode=m; try{ localStorage.setItem('imicobo.beta.bg',m); }catch(_){} applyBg(); showControls(); if(m==='animation'&&!vidObjUrl) loadBgVideo(); }
+function setBg(m){ bgMode=m; try{ localStorage.setItem('imicobo.beta.bg',m); }catch(_){} applyBg(); showControls(); }
 
 let ctlTimer=null;
 function syncPairMini(){ const pm=$('pairMini'); if(!pm) return;
@@ -1207,7 +1230,7 @@ function detectPitch(buf,rate){ let rms=0; for(let i=0;i<buf.length;i++) rms+=bu
 const hzToMidi=hz=>69+12*Math.log2(hz/440);
 
 function kickAudio(){ if(actx&&actx.state!=='running') actx.resume().catch(()=>{}); players.forEach(p=>{ if(p.micEl&&p.micEl.paused) p.micEl.play().catch(()=>{}); });
-  if(bgMode==='animation'&&bgReady){ try{ $('bgVid').play().catch(()=>{}); }catch(_){} } [instrAudio,origAudio].forEach(a=>{ if(a&&!a.paused) a.play().catch(()=>{}); }); setTimeout(refreshSoundGate,150); }
+  maybeRunVortex(); [instrAudio,origAudio].forEach(a=>{ if(a&&!a.paused) a.play().catch(()=>{}); }); setTimeout(refreshSoundGate,150); }
 function soundBlocked(){ return (actx&&actx.state==='suspended')||players.some(p=>p.micEl&&p.micEl.paused)||(playing&&instrAudio&&instrAudio.paused&&!referenceMode); }
 function refreshSoundGate(){ const g=$('soundGate'); if(g) g.classList.toggle('show',soundBlocked()); }
 ['click','touchstart','keydown','pointerdown'].forEach(ev=>document.addEventListener(ev,kickAudio,{passive:true}));

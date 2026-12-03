@@ -153,20 +153,6 @@
   <script src="/imicobo.js"></script>
   <script>IM.refresh().then(()=>IM.mountBanner(document.getElementById('homeBanner')));</script>
   <script>
-  /* Warm the game's background animation into cache (same store game.html uses),
-     so the Karaoke Game starts instantly. Deferred + skipped on Data Saver. */
-  (function(){
-    try{
-      if(navigator.connection && navigator.connection.saveData) return;
-      if(!window.caches) return;
-      var U='/beta/bg_animation/bg_animation.mp4', C='imicobo-bg-v1';
-      var warm=function(){ caches.open(C).then(function(c){ c.match(U).then(function(hit){
-        if(hit) return; fetch(U).then(function(r){ if(r&&r.ok) c.put(U,r); }).catch(function(){}); }); }).catch(function(){}); };
-      if('requestIdleCallback' in window) requestIdleCallback(warm,{timeout:3000}); else setTimeout(warm,1500);
-    }catch(_){}
-  })();
-  </script>
-  <script>
   (function(){
     var list=document.getElementById('lbList'); if(!list) return;
     function esc(s){ return String(s==null?'':s).replace(/[<>&]/g,function(c){return{'<':'&lt;','>':'&gt;','&':'&amp;'}[c];}); }
