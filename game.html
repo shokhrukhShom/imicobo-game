@@ -1090,7 +1090,7 @@ document.addEventListener('fullscreenchange',()=>{ const fs=!!document.fullscree
 let bgMode = (()=>{ try{ let m=localStorage.getItem('imicobo.beta.bg')||'animation'; if(m==='video') m='animation'; return m; }catch(_){ return 'animation'; } })();
 let bgReady=false, camStream=null;
 const VIDEO_URL='/beta/bg_animation/bg_animation.mp4';
-let vidObjUrl=null, vidPromise=null;
+let vidObjUrl=null, vidPromise=null, vidFailed=false;
 function bufferedAhead(v,secs){ try{ for(let i=0;i<v.buffered.length;i++){ if(v.buffered.start(i)<=0.35 && v.buffered.end(i)>=secs) return true; } }catch(_){} return v.readyState>=4; }
 function videoReadyCheck(){ const v=$('bgVid'); if(bgReady||!v||!v.src) return; if(bufferedAhead(v,8)){ bgReady=true; applyBg(); } }
 function initBgVideo(){ const v=$('bgVid'); if(!v) return;
@@ -1112,6 +1112,7 @@ function fetchBlobProgress(url, cb){
 const BG_CACHE='imicobo-bg-v1';
 function loadBgVideo(onProg){
   if(vidObjUrl){ onProg&&onProg(1,1); return Promise.resolve(); }
+  if(vidFailed){ onProg&&onProg(1,1); return Promise.resolve(); }   // known missing → skip, use Glow
   if(vidPromise) return vidPromise;
   vidPromise=(async()=>{
     let blob=null;
@@ -1120,9 +1121,14 @@ function loadBgVideo(onProg){
         if(hit){ blob=await hit.blob(); onProg&&onProg(1,1); }                         // already stored → instant
         else { blob=await fetchBlobProgress(VIDEO_URL,onProg); try{ await c.put(VIDEO_URL,new Response(blob)); }catch(_){} }  // first time → download + store
       } else { blob=await fetchBlobProgress(VIDEO_URL,onProg); }
-    }catch(e){ try{ blob=await fetchBlobProgress(VIDEO_URL,onProg); }catch(_){ blob=null; } }
+    }catch(e){ blob=null; }                                          // missing (404) or offline — do NOT retry
     if(blob){ vidObjUrl=URL.createObjectURL(blob); const v=$('bgVid'); v.src=vidObjUrl; try{ v.load(); }catch(_){} bgReady=true; applyBg(); }
-    else { const v=$('bgVid'); if(!v.src){ v.src=VIDEO_URL; try{ v.load(); }catch(_){} } onProg&&onProg(1,1); }   // streaming fallback
+    else {                                                           // couldn't load the video: fall back to Glow, never point <video> at a 404
+      vidFailed=true; bgReady=false;
+      const v=$('bgVid'); try{ v.removeAttribute('src'); v.load(); }catch(_){}
+      if(bgMode==='animation'){ bgMode='glow'; try{ localStorage.setItem('imicobo.beta.bg','glow'); }catch(_){} }
+      applyBg(); onProg&&onProg(1,1);
+    }
   })();
   return vidPromise;
 }
