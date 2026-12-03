@@ -81,6 +81,25 @@ cache = {}                     # "resolve:<q>" / "search:<q>" -> {"v": data, "t"
 lock = threading.Lock()
 cache_lock = threading.Lock()
 
+def _session_janitor():
+    """Continuously drop abandoned rooms + stale unanswered mics, so the relay
+    self-cleans no matter how many devices connect or how long they run. An active
+    screen heartbeats its room on every poll, so only truly idle rooms expire."""
+    while True:
+        try:
+            now = time.time()
+            with lock:
+                for c in [c for c, s in sessions.items() if now - s.get("created", 0) > SESSION_TTL]:
+                    sessions.pop(c, None)
+                for s in sessions.values():
+                    mics = s.get("mics", {})
+                    for mid in [mid for mid, m in mics.items()
+                                if not m.get("answer") and now - m.get("created", 0) > 120]:
+                        mics.pop(mid, None)
+        except Exception:
+            pass
+        time.sleep(30)
+
 
 # ---------------------------------------------------------------- cache helpers
 def load_cache():
@@ -424,7 +443,7 @@ def score_rate_ok(ip):
     arr.append(now); _score_hits[ip] = arr; return True
 
 def _period_start(scope):
-    n = _dt.datetime.utcnow()
+    n = _dt.datetime.now(_dt.timezone.utc)
     if scope == "month": return _dt.datetime(n.year, n.month, 1).timestamp()
     if scope == "year":  return _dt.datetime(n.year, 1, 1).timestamp()
     return 0
@@ -1307,4 +1326,5 @@ if __name__ == "__main__":
     print(f"  App secret:  {'set ✓' if APP_SECRET != b'dev-insecure-change-me' else 'DEFAULT — set APP_SECRET before production'}")
     print(f"  Cache file:  {CACHE_FILE} ({len(cache)} entries)")
     print("\n  Ctrl-C to stop.\n")
+    threading.Thread(target=_session_janitor, daemon=True).start()   # self-clean idle rooms forever
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
