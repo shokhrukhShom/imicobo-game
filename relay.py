@@ -589,6 +589,33 @@ def beta_metric(pmeta):
     hi = max(ms)                                             # highest note
     return rng * 1.0 + nps * 3.0 + max(0, hi - 69) * 0.6 + max(0, 0.6 - avg) * 4.0
 
+# Nursery / kids songs: shown with a "KIDS" badge + a Kids filter so parents and
+# little ones can spot them instantly. Auto-detected from the title; a song can be
+# forced on by dropping an (even empty) "kids.txt" into its folder, or forced off
+# with a "kids.txt" whose first line is "no" / "off" / "0".
+KIDS_SIGS = (
+    "twinkle", "old macdonald", "row row row", "row your boat", "muffin man",
+    "turkey in the straw", "jingle bells", "happy birthday", "animal fair",
+    "working on the railroad", "merry christmas", "raining", "school day",
+    "wheels on the bus", "baa baa", "mary had a little lamb", "london bridge",
+    "itsy bitsy", "head shoulders", "hokey pokey", "if you re happy", "bingo",
+    "five little", "abc song", "rock a bye", "mulberry bush", "ring around",
+    "this old man", "farmer in the dell", "hot cross buns", "humpty dumpty",
+)
+def _norm_title(t):
+    return " ".join("".join(c if c.isalnum() else " " for c in (t or "").lower()).split())
+def _kids_flag(folder, title, files):
+    """kids.txt in the folder forces it on (or off with 'no'/'off'/'0'); else auto."""
+    if any(f.lower() == "kids.txt" for f in files):
+        try:
+            with open(os.path.join(folder, "kids.txt"), "r", encoding="utf-8") as kf:
+                v = kf.read().strip().lower()
+            return v not in ("no", "off", "0", "false")
+        except Exception:
+            return True
+    t = _norm_title(title)
+    return any(sig in t for sig in KIDS_SIGS)
+
 def beta_scan_songs():
     base = os.path.join(BETA_DIR, "songs")
     out = []
@@ -648,7 +675,8 @@ def beta_scan_songs():
                           imgs[0] if imgs else None)
         cover = ("/" + "/".join(quote(x) for x in (BETA_DIR, "songs", slug, cover_file))) if cover_file else None
         out.append({"id": slug, "title": title, "cover": cover,
-                    "difficulty": difficulty, "_m": metric,
+                    "difficulty": difficulty, "kids": _kids_flag(d, title, files),
+                    "_m": metric,
                     "instrument": found["instrument"], "original": found["original"],
                     "pitch": found["pitch"], "lyrics": found["lyrics"]})
     # assign easy/medium/hard by RELATIVE rank (terciles) for songs without an override
