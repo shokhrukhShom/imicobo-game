@@ -1088,12 +1088,14 @@ function recDrawFX(g){ const now=performance.now();
       g.fillStyle=fx.color; g.fillText(fx.text, recW/2, recH*0.33-up); g.restore(); }
     else if(fx.k==='emoji'){ const up=recH*0.18*pr, fs=Math.max(22,Math.round(recW*0.05));
       g.save(); g.globalAlpha=Math.max(0,1-pr); g.textAlign='center'; g.textBaseline='middle';
-      g.font=fs+'px -apple-system,system-ui,sans-serif'; g.fillText(fx.ch, fx.x*recW, fx.y*recH-up); g.restore(); }
+      // lead with the colour-emoji fonts so the canvas draws them in colour, not grey glyphs
+      g.font=fs+"px 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif"; g.fillStyle='#fff';
+      g.fillText(fx.ch, fx.x*recW, fx.y*recH-up); g.restore(); }
     else if(fx.k==='confetti'){ const grav=recH*0.0012; g.save();
       fx.parts.forEach(p=>{ p.vy+=grav; p.x+=p.vx; p.y+=p.vy; p.life-=0.009; g.globalAlpha=Math.max(0,p.life); g.fillStyle=p.c; g.fillRect(p.x,p.y,p.r,p.r); }); g.restore(); } } }
 function recWatermark(g){ const fs=Math.max(11,Math.round(recW*0.016));
   g.save(); g.globalAlpha=.85; g.textAlign='left'; g.textBaseline='bottom';
-  g.font='700 '+fs+'px -apple-system,system-ui,sans-serif'; g.shadowColor='rgba(0,0,0,.9)'; g.shadowBlur=6;
+  g.font='700 '+fs+"px -apple-system,system-ui,sans-serif,'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji'"; g.shadowColor='rgba(0,0,0,.9)'; g.shadowBlur=6;
   g.fillStyle='rgba(255,255,255,.92)'; g.fillText('🎤 Sing free · iMicobo.com', Math.round(recW*0.02), recH-Math.round(recH*0.02)); g.restore(); }
 
 /* outro: hold ~5s on the score / ranking + any record earned, like the results screen */
@@ -1120,7 +1122,7 @@ function startRecOutro(){
 function recDrawOutro(g){ const o=recOutro, now=performance.now(), cx=recW/2;
   g.save(); g.fillStyle='rgba(5,7,10,.55)'; g.fillRect(0,0,recW,recH); g.restore();   // dim the bg so text reads
   if(o.achText){ const fs=Math.round(Math.max(22,recW*0.05)*(1+0.04*Math.sin(now/180)));
-    g.save(); g.textAlign='center'; g.textBaseline='middle'; g.font='900 '+fs+'px -apple-system,system-ui,sans-serif';
+    g.save(); g.textAlign='center'; g.textBaseline='middle'; g.font='900 '+fs+"px -apple-system,system-ui,sans-serif,'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji'";
     g.shadowColor='rgba(252,211,77,.7)'; g.shadowBlur=18; g.fillStyle='#fcd34d'; g.fillText(o.achText,cx,recH*0.17); g.restore(); }
   if(o.multi){
     g.save(); g.textAlign='center'; g.textBaseline='middle';
@@ -1143,7 +1145,7 @@ function recDrawOutro(g){ const o=recOutro, now=performance.now(), cx=recW/2;
     g.fillText((r?o.pct:0)+'% on pitch', cx, recH*0.46+sfs*0.72); g.restore();
   }
   const cfs=Math.max(16,Math.round(recW*0.032));
-  g.save(); g.textAlign='center'; g.textBaseline='middle'; g.font='800 '+cfs+'px -apple-system,system-ui,sans-serif';
+  g.save(); g.textAlign='center'; g.textBaseline='middle'; g.font='800 '+cfs+"px -apple-system,system-ui,sans-serif,'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji'";
   g.shadowColor='rgba(0,0,0,.9)'; g.shadowBlur=10; g.fillStyle='#5eead4'; g.fillText('🎤 Sing for free at iMicobo.com', cx, recH*0.88); g.restore(); }
 
 /* composite ONLY the player (bg/webcam + pitch lane + lyrics + score) onto the recording canvas */
