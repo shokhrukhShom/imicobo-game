@@ -1090,13 +1090,20 @@ function recBg(g){ g.fillStyle='#05070a'; g.fillRect(0,0,recW,recH);
 function recBlob(g,x,y,r,rgb){ const rg=g.createRadialGradient(x,y,0,x,y,r); rg.addColorStop(0,'rgba('+rgb+',.42)'); rg.addColorStop(1,'rgba('+rgb+',0)'); g.fillStyle=rg; g.fillRect(0,0,recW,recH); }
 function recLyrics(g,sc){ if(!lrcWords.length) return; const t=songTime()-(pitchData.offset||0)-LAT;
   let idx=lrcWords.findIndex(l=>l.end>t); if(idx<0) idx=lrcWords.length-1; const cur=lrcWords[idx];
-  const laneH=(($('lane').clientHeight)||recH*0.4)*sc, cy=(laneH+recH)/2, fs=Math.max(18,Math.round(recH*0.072));
-  g.textBaseline='middle'; g.font='800 '+fs+'px -apple-system,system-ui,sans-serif';
+  const laneH=(($('lane').clientHeight)||recH*0.4)*sc, cy=(laneH+recH)/2;
+  const maxW=recW*0.92;                                   // never let a line touch the frame edges
+  // match the on-screen .kline (clamp(24px,3.6vw,46px)) instead of sizing off height…
+  let fs=Math.max(20,Math.min(46,Math.round(recW*0.036)));
+  g.textBaseline='middle';
   const ws=(cur.words&&cur.words.length)?cur.words:cur.text.split(/\s+/).filter(Boolean).map(w=>({w,t:cur.start}));
-  const space=g.measureText(' ').width; let total=0; ws.forEach(o=>total+=g.measureText(o.w).width+space); total-=space;
-  let x=recW/2-total/2; g.textAlign='left';
-  ws.forEach(o=>{ const sung=t>=o.t||cur.end<=t; g.save(); g.shadowColor='rgba(0,0,0,.9)'; g.shadowBlur=8; g.fillStyle=sung?'#5eead4':'#f3f7fb'; g.fillText(o.w,x,cy); g.restore(); x+=g.measureText(o.w).width+space; });
-  const nx=lrcWords[idx+1]; if(nx){ const fs2=Math.round(fs*0.8); g.font='800 '+fs2+'px -apple-system,system-ui,sans-serif'; g.textAlign='center'; g.globalAlpha=.5;
+  const measure=()=>{ g.font='800 '+fs+'px -apple-system,system-ui,sans-serif'; const space=g.measureText(' ').width;
+    let total=0; ws.forEach(o=>total+=g.measureText(o.w).width+space); return {total:Math.max(0,total-space),space}; };
+  let m=measure(); if(m.total>maxW){ fs=Math.max(14,Math.floor(fs*maxW/m.total)); m=measure(); }   // …then shrink to fit the width
+  let x=recW/2-m.total/2; g.textAlign='left';
+  ws.forEach(o=>{ const sung=t>=o.t||cur.end<=t; g.save(); g.shadowColor='rgba(0,0,0,.9)'; g.shadowBlur=8; g.fillStyle=sung?'#5eead4':'#f3f7fb'; g.fillText(o.w,x,cy); g.restore(); x+=g.measureText(o.w).width+m.space; });
+  const nx=lrcWords[idx+1]; if(nx){ let fs2=Math.round(fs*0.8); g.font='800 '+fs2+'px -apple-system,system-ui,sans-serif';
+    const nw=g.measureText(nx.text).width; if(nw>maxW){ fs2=Math.max(12,Math.floor(fs2*maxW/nw)); g.font='800 '+fs2+'px -apple-system,system-ui,sans-serif'; }
+    g.textAlign='center'; g.globalAlpha=.5;
     g.save(); g.shadowColor='rgba(0,0,0,.9)'; g.shadowBlur=8; g.fillStyle='#e7eef6'; g.fillText(nx.text, recW/2, cy+fs*1.25); g.restore(); g.globalAlpha=1; } }
 function recScore(g,sc){ g.textBaseline='top';
   if(players.length>=2){ let y=Math.round(recH*0.03); const fs=Math.max(12,Math.round(recH*0.04)); g.font='800 '+fs+'px monospace'; g.textAlign='right';
