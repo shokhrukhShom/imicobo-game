@@ -326,6 +326,7 @@
           <div id="resultMulti" class="hidden">
             <div class="rmtitle" id="rmTitle"></div>
             <div class="rmbars" id="rmBars"></div>
+            <div id="rLbMulti"></div>
           </div>
           <div class="rbtns">
             <button class="btn" style="background:var(--accent);color:#06231f" onclick="restartSong()">↻ Sing again</button>
@@ -703,7 +704,9 @@ function playerPct(p){
 }
 function showResults(){
   const multi=players.length>=2;
-  if(multi){ buildMultiResults(); $('resultMulti').classList.remove('hidden'); $('resultSolo').classList.add('hidden'); }
+  if(multi){ buildMultiResults(); $('resultMulti').classList.remove('hidden'); $('resultSolo').classList.add('hidden');
+    const winner=players.slice().sort((a,b)=>b.score-a.score)[0];   // best singer gets the leaderboard spot
+    lbAfterSong(winner,'rLbMulti',winner?winner.name:''); }
   else {
     const p=players[0];
     $('rScore').textContent=p?Math.round(p.score).toLocaleString():'0';
@@ -819,14 +822,15 @@ function lbAchievement(r,loc){
   return null;
 }
 
-async function lbAfterSong(p){
-  const box=$('rLb'); if(!box) return;
+async function lbAfterSong(p, boxId, prefill){
+  boxId = boxId || 'rLb';
+  const box=$(boxId); if(!box) return;
   if(!song || !song.id || !p || !anyLive() || Math.round(p.score)<=0){ box.innerHTML=''; return; }
   box.innerHTML='<div class="lb-note">Checking the leaderboard…</div>';
   const sc=Math.round(p.score), acc=playerPct(p), loc=await lbLocation();
   let ranks={};
   try{ ranks=await (await fetch(`/api/rank?song=${encodeURIComponent(song.id)}&score=${sc}&country=${loc.country}&city=${encodeURIComponent(loc.city)}`,{cache:'no-store'})).json(); }catch(_){}
-  lbState={sc,acc,loc,ranks,submitted:false,name:''};
+  lbState={sc,acc,loc,ranks,submitted:false,name:prefill||'',boxId,winnerName:prefill||''};
   renderLb();
   if(lbAchievement(ranks,loc)){ burst(); setTimeout(burst,300); setTimeout(burst,600); }
 }
@@ -837,9 +841,11 @@ function lbOptions(sel){
 }
 
 function renderLb(){
-  const box=$('rLb'); if(!box||!lbState) return;
+  const box=$((lbState&&lbState.boxId)||'rLb'); if(!box||!lbState) return;
   const {sc,acc,loc,ranks,submitted}=lbState, ach=lbAchievement(ranks,loc);
   let html='';
+  if(lbState.boxId==='rLbMulti' && !submitted)
+    html+=`<div class="lb-stats" style="margin-bottom:6px">🎤 Top singer this round${lbState.winnerName?` — <b>${esc(lbState.winnerName)}</b>`:''} — add your score to the leaderboard</div>`;
   if(ach) html+=`<div class="lb-cheer ${ach.cls}">${esc(ach.txt)}</div>`;
   else if(ranks.world) html+=`<div class="lb-cheer">You're #${ranks.world} in the World on “${esc(song.title)}”.</div>`;
   html+=`<div class="lb-stats">Score <b>${sc.toLocaleString()}</b> · ${acc}% on pitch`+
