@@ -595,8 +595,8 @@ def beta_metric(pmeta):
 # with a "kids.txt" whose first line is "no" / "off" / "0".
 KIDS_SIGS = (
     "twinkle", "old macdonald", "row row row", "row your boat", "muffin man",
-    "turkey in the straw", "jingle bells", "happy birthday", "animal fair",
-    "working on the railroad", "merry christmas", "raining", "school day",
+    "turkey in the straw", "jingle bells", "animal fair",
+    "working on the railroad", "raining", "school day",
     "wheels on the bus", "baa baa", "mary had a little lamb", "london bridge",
     "itsy bitsy", "head shoulders", "hokey pokey", "if you re happy", "bingo",
     "five little", "abc song", "rock a bye", "mulberry bush", "ring around",
