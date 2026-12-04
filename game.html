@@ -984,7 +984,9 @@ function drawLane(t){
     const spread = nP>1 ? Math.min(46,(W-x0)/(nP+1)) : 0;
     if(nP){ list.forEach((p,i)=>{
       const singing=p.curMidi!=null;
-      let targetY = singing ? (act?yOf(clampLane(act.midi)):(p.dilaY!=null?p.dilaY:yOf((laneLo+laneHi)/2))) : groundY;
+      // jump to the note bar when there is one; otherwise jump to the singer's OWN
+      // pitch so the character keeps reacting during intros, breaks and gaps.
+      let targetY = singing ? yOf(clampLane(act ? act.midi : p.curMidi)) : groundY;
       if(p.dilaY==null) p.dilaY=groundY;
       p.dilaY += (targetY-p.dilaY)*(singing?0.14:0.055);
       const landed=!singing&&Math.abs(p.dilaY-groundY)<6;
