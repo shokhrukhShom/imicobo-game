@@ -262,3 +262,36 @@ window.IM = (function () {
 
   return { refresh, isAdFree, mountBanner, songFinished, showAdNow, promptAdFree, buyYear, openAuth, openAccount, signout };
 })();
+
+/* ===================== lightweight first-party analytics =====================
+   Anonymous: a random per-browser id + (best-effort) country. No IP is stored
+   server-side. Powers the /admin.html dashboard. Pauses when the tab is hidden
+   so it never adds background work to an idle tab. */
+(function(){
+  try{
+    var vid = localStorage.getItem("im_vid");
+    if(!vid){ vid = Date.now().toString(36) + Math.random().toString(36).slice(2,10); localStorage.setItem("im_vid", vid); }
+    window.__imVid = vid;
+    function cc(){ try{ return localStorage.getItem("im_cc") || ""; }catch(_){ return ""; } }
+    function send(type, extra){
+      try{
+        var b = Object.assign({ vid:vid, type:type, path:location.pathname, country:cc() }, extra || {});
+        var s = JSON.stringify(b);
+        if(navigator.sendBeacon) navigator.sendBeacon("/api/track", new Blob([s], {type:"application/json"}));
+        else fetch("/api/track", { method:"POST", body:s, keepalive:true, headers:{"Content-Type":"application/json"} });
+      }catch(_){}
+    }
+    window.imTrack = send;
+    /* detect country once, site-wide, so even the home page shows up on the map */
+    if(!cc()){ fetch("https://ipwho.is/?fields=country_code",{cache:"no-store"})
+      .then(function(r){return r.json();})
+      .then(function(d){ if(d && d.country_code){ try{ localStorage.setItem("im_cc", d.country_code); }catch(_){} } })
+      .catch(function(){}); }
+    send("pageview");
+    var hb = null;
+    function start(){ if(!hb) hb = setInterval(function(){ if(!document.hidden) send("ping"); }, 25000); }
+    function stop(){ if(hb){ clearInterval(hb); hb = null; } }
+    document.addEventListener("visibilitychange", function(){ if(document.hidden) stop(); else { send("ping"); start(); } });
+    start();
+  }catch(_){}
+})();

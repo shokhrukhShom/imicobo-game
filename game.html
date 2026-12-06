@@ -586,6 +586,7 @@ function togglePlay(){ if(!song) return; kickAudio();
   if(playing){ pausePlay(); return; } if(finished){ restartSong(); return; } startPlay(); }
 function startPlay(){ started=true; finished=false; referenceMode=false; $('resultOverlay').classList.add('hidden');
   maybeRunVortex(); instrAudio.play().catch(refreshSoundGate); playing=true; $('playBtn').textContent='⏸';
+  if(!referenceMode && song && window.imTrack) imTrack('song_start',{song:song.title});   // analytics: who's singing what
   lastT=performance.now()/1000; showControls(); setTimeout(refreshSoundGate,250); loop(); }
 function pausePlay(){ playing=false; $('playBtn').textContent='▶';
   try{ instrAudio.pause(); origAudio.pause(); }catch(_){} cancelAnimationFrame(rafId); rafId=null; showControls(); }
@@ -702,6 +703,7 @@ function exitReview(){ reviewMode=false; $('reviewBar').classList.remove('show')
 
 function onSongEnded(){ if(!referenceMode) finishSong(); }
 function finishSong(){ playing=false; finished=true; $('playBtn').textContent='▶'; cancelAnimationFrame(rafId); rafId=null;
+  if(song && window.imTrack) imTrack('song_end',{song:song.title});
   try{ instrAudio.pause(); origAudio.pause(); }catch(_){} showControls(); showResults();
   if(recording){ startRecOutro(); setTimeout(stopRecording, recOutro.dur+300); return; }   // hold ~5s on the score, then download
   try{ IM.songFinished(); }catch(_){} }   // shared ad: after every N songs (unless ad-free)
@@ -818,7 +820,9 @@ async function lbLocation(){
        if(j && j.success!==false){ country=(j.country_code||'').toUpperCase(); city=j.city||''; countryName=j.country||''; } }catch(_){}
   if(!country){ const reg=(navigator.language||'').split('-')[1]; if(reg) country=reg.toUpperCase(); }
   if(country && !countryName) countryName=lbCountryName(country);
-  lbLoc={country,city,countryName}; return lbLoc;
+  lbLoc={country,city,countryName};
+  if(country){ try{ localStorage.setItem('im_cc',country); }catch(_){} }   // feed the analytics beacon
+  return lbLoc;
 }
 
 function lbAchievement(r,loc){

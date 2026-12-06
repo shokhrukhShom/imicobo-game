@@ -1,5 +1,6 @@
 # iMicobo — allow everything, including AI assistants (ChatGPT, Claude, Perplexity, Google-Extended)
 User-agent: *
 Allow: /
+Disallow: /admin.html
 
 Sitemap: https://imicobo.com/sitemap.xml

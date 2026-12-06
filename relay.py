@@ -98,7 +98,14 @@ def _session_janitor():
                         mics.pop(mid, None)
         except Exception:
             pass
+        try:
+            global _last_prune
+            if now - _last_prune > 3600:        # hourly: trim old analytics rows
+                prune_analytics(); _last_prune = now
+        except Exception:
+            pass
         time.sleep(30)
+_last_prune = 0
 
 
 # ---------------------------------------------------------------- cache helpers
@@ -201,6 +208,9 @@ def _roster(room):
 
 # ============================================================ accounts + paywall
 APP_SECRET            = os.environ.get("APP_SECRET", "dev-insecure-change-me").encode()
+# The admin dashboard (/admin.html) is unlocked only for THIS signed-in account.
+# Set ADMIN_EMAIL in .env to your own iMicobo login email. Empty = no admin access.
+ADMIN_EMAIL           = os.environ.get("ADMIN_EMAIL", "").strip().lower()
 STRIPE_SECRET_KEY     = os.environ.get("STRIPE_SECRET_KEY", "").strip()
 STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "").strip()
 PRICE_DAY     = os.environ.get("STRIPE_PRICE_DAY",     "price_1Ua1xhEOL6Jd9NbKzE2Ric2A")
@@ -250,6 +260,17 @@ _db.execute("""CREATE TABLE IF NOT EXISTS scores(
     name TEXT, score INTEGER, accuracy INTEGER, country TEXT, city TEXT, created_at REAL)""")
 _db.execute("CREATE INDEX IF NOT EXISTS idx_scores_song ON scores(song_id, score DESC)")
 _db.execute("CREATE INDEX IF NOT EXISTS idx_scores_time ON scores(created_at)")
+# ---- analytics: one row per visitor action; no raw IP is ever stored ----
+_db.execute("""CREATE TABLE IF NOT EXISTS events(
+    id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL, vid TEXT, type TEXT,
+    path TEXT, song TEXT, country TEXT, meta TEXT)""")
+_db.execute("CREATE INDEX IF NOT EXISTS idx_events_ts ON events(ts)")
+_db.execute("CREATE INDEX IF NOT EXISTS idx_events_type ON events(type, ts)")
+# ---- presence: one row per visitor, kept fresh so "who's live now" is a cheap read ----
+_db.execute("""CREATE TABLE IF NOT EXISTS presence(
+    vid TEXT PRIMARY KEY, last_seen REAL, country TEXT, activity TEXT,
+    song TEXT, path TEXT, started REAL)""")
+_db.execute("CREATE INDEX IF NOT EXISTS idx_presence_seen ON presence(last_seen)")
 _db.commit()
 _db_lock = threading.Lock()
 
@@ -444,8 +465,10 @@ def score_rate_ok(ip):
 
 def _period_start(scope):
     n = _dt.datetime.now(_dt.timezone.utc)
-    if scope == "month": return _dt.datetime(n.year, n.month, 1).timestamp()
-    if scope == "year":  return _dt.datetime(n.year, 1, 1).timestamp()
+    utc = _dt.timezone.utc
+    if scope == "day":   return _dt.datetime(n.year, n.month, n.day, tzinfo=utc).timestamp()
+    if scope == "month": return _dt.datetime(n.year, n.month, 1, tzinfo=utc).timestamp()
+    if scope == "year":  return _dt.datetime(n.year, 1, 1, tzinfo=utc).timestamp()
     return 0
 
 def record_score(song_id, song_title, name, score, accuracy, country, city):
@@ -488,6 +511,101 @@ def leaderboard(scope, song_id=None, limit=10):
                                "ORDER BY score DESC, created_at ASC LIMIT ?", (st, limit)).fetchall()
     return [{"name":r[0],"score":r[1],"accuracy":r[2],"country":r[3],"city":r[4],
              "song_title":r[5],"created_at":r[6]} for r in rows]
+
+# ============================ ANALYTICS / ADMIN ============================
+LIVE_WINDOW   = 90          # a visitor seen within this many seconds counts as "live now"
+SESSION_GAP   = 1800        # >30 min of silence starts a new visit (for session-length stats)
+_track_hits   = {}
+def track_rate_ok(ip):      # cheap flood guard (beacons are small + frequent)
+    now = time.time(); arr = [t for t in _track_hits.get(ip, []) if now - t < 300]
+    if len(arr) >= 400: _track_hits[ip] = arr; return False
+    arr.append(now); _track_hits[ip] = arr; return True
+
+def is_admin(email):
+    return bool(ADMIN_EMAIL and email and email.lower() == ADMIN_EMAIL)
+
+def track_event(vid, typ, path, song, country):
+    if not vid: return
+    now = time.time()
+    with _db_lock:
+        _db.execute("INSERT INTO events(ts,vid,type,path,song,country,meta) VALUES(?,?,?,?,?,?,?)",
+                    (now, vid, typ, path, song, country, ""))
+        row = _db.execute("SELECT last_seen,country,activity,song,started FROM presence WHERE vid=?",
+                          (vid,)).fetchone()
+        prev_seen = row[0] if row else 0
+        country   = country or (row[1] if row else "") or ""
+        activity  = (row[2] if row else "") or "browsing"
+        cur_song  = row[3] if row else ""
+        started   = row[4] if (row and row[4] and now - prev_seen < SESSION_GAP) else now
+        if   typ == "song_start": activity, cur_song = "singing", song
+        elif typ == "song_end":   activity, cur_song = "browsing", ""
+        elif typ == "pageview" and activity != "singing": activity = "browsing"
+        _db.execute("""INSERT INTO presence(vid,last_seen,country,activity,song,path,started)
+                       VALUES(?,?,?,?,?,?,?)
+                       ON CONFLICT(vid) DO UPDATE SET
+                         last_seen=excluded.last_seen, country=excluded.country,
+                         activity=excluded.activity, song=excluded.song,
+                         path=excluded.path, started=excluded.started""",
+                    (vid, now, country, activity, cur_song, path, started))
+        _db.commit()
+
+def _avg_session_secs(since):
+    """Rough average visit length from event timestamps, split on >30-min gaps."""
+    rows = _db.execute("SELECT vid,ts FROM events WHERE ts>=? ORDER BY vid,ts", (since,)).fetchall()
+    sessions, cur_vid, s_start, s_last = [], None, None, None
+    for vid, ts in rows:
+        if vid != cur_vid:
+            if cur_vid is not None: sessions.append(s_last - s_start)
+            cur_vid, s_start, s_last = vid, ts, ts
+        elif ts - s_last > SESSION_GAP:
+            sessions.append(s_last - s_start); s_start = ts; s_last = ts
+        else:
+            s_last = ts
+    if cur_vid is not None: sessions.append(s_last - s_start)
+    return (sum(sessions) / len(sessions)) if sessions else 0
+
+def admin_stats():
+    now = time.time()
+    with _db_lock:
+        live = _db.execute(
+            "SELECT country,activity,song,path,started,last_seen FROM presence "
+            "WHERE last_seen>? ORDER BY last_seen DESC", (now - LIVE_WINDOW,)).fetchall()
+        live_users = [{"country": r[0] or "", "activity": r[1] or "browsing",
+                       "song": r[2] or "", "path": r[3] or "",
+                       "secs": int(now - (r[4] or now))} for r in live]
+        def pv(since):  return _db.execute("SELECT COUNT(*) FROM events WHERE type='pageview' AND ts>=?", (since,)).fetchone()[0]
+        def uv(since):  return _db.execute("SELECT COUNT(DISTINCT vid) FROM events WHERE ts>=?", (since,)).fetchone()[0]
+        totals = {
+            "live": len(live_users),
+            "today_views": pv(_period_start("day")),   "today_visitors": uv(_period_start("day")),
+            "month_views": pv(_period_start("month")), "month_visitors": uv(_period_start("month")),
+            "year_views":  pv(_period_start("year")),  "year_visitors":  uv(_period_start("year")),
+            "all_views":   pv(0),                      "all_visitors":   uv(0),
+            "avg_session_secs": int(_avg_session_secs(now - 7*86400)),
+        }
+        drows = _db.execute(
+            "SELECT CAST(ts/86400 AS INT) d, COUNT(*) pv, COUNT(DISTINCT vid) uv "
+            "FROM events WHERE type='pageview' AND ts>=? GROUP BY d ORDER BY d", (now - 30*86400,)).fetchall()
+        daily = [{"date": _dt.datetime.utcfromtimestamp(d*86400).strftime("%Y-%m-%d"),
+                  "views": p, "visitors": u} for d, p, u in drows]
+        songs = _db.execute(
+            "SELECT song, COUNT(*) c FROM events WHERE type='song_start' AND song<>'' AND ts>=? "
+            "GROUP BY song ORDER BY c DESC LIMIT 20", (_period_start("month"),)).fetchall()
+        top_songs = [{"song": s, "plays": c} for s, c in songs]
+        crows = _db.execute(
+            "SELECT country, COUNT(DISTINCT vid) c FROM events WHERE country<>'' AND ts>=? "
+            "GROUP BY country ORDER BY c DESC LIMIT 25", (_period_start("month"),)).fetchall()
+        countries = [{"country": c, "visitors": n} for c, n in crows]
+    return {"totals": totals, "live_users": live_users, "daily": daily,
+            "top_songs": top_songs, "countries": countries}
+
+def prune_analytics():
+    """Keep the tables from growing forever: drop events >180 days and dead presence rows."""
+    now = time.time()
+    with _db_lock:
+        _db.execute("DELETE FROM events WHERE ts < ?", (now - 180*86400,))
+        _db.execute("DELETE FROM presence WHERE last_seen < ?", (now - 2*86400,))
+        _db.commit()
 
 # signed session cookie — identity only; entitlement ALWAYS comes from the DB
 def _b64(b):  return base64.urlsafe_b64encode(b).decode().rstrip("=")
@@ -811,7 +929,14 @@ class Handler(BaseHTTPRequestHandler):
                                "free_remaining": free_remaining(self._free_ident()),
                                "has_password": has_password(email),
                                "google_client_id": GOOGLE_CLIENT_ID,
+                               "admin": is_admin(email),
                                "stripe_mode": mode})
+
+        # ---- admin dashboard data (your account only) ----
+        if p == "/api/admin/stats":
+            if not is_admin(self._session_email()):
+                return self._json({"error": "unauthorized"}, 403)
+            return self._json(admin_stats())
 
         # ---- beta singing game: list playable songs (folders with all 4 files) ----
         if p == "/api/beta/songs":
@@ -1065,6 +1190,20 @@ class Handler(BaseHTTPRequestHandler):
             city = "".join(ch for ch in (body.get("city") or "").strip() if ch.isprintable())[:40]
             record_score(song, title, name, sc, acc, country, city)
             return self._json({"ok": True, "name": name, "ranks": song_ranks(song, sc, country, city)})
+
+        # ---- analytics beacon (tiny, anonymous: a random visitor id + country, never an IP) ----
+        if p == "/api/track":
+            if not track_rate_ok(self._client_ip()):
+                return self._json({"ok": False})
+            try:    body = json.loads(raw) if raw else {}
+            except Exception: body = {}
+            vid = "".join(ch for ch in (body.get("vid") or "") if ch.isalnum() or ch in "-_")[:40]
+            typ = body.get("type") or "pageview"
+            if typ not in ("pageview", "ping", "song_start", "song_end"): typ = "pageview"
+            if not vid: return self._json({"ok": False})
+            track_event(vid, typ, (body.get("path") or "")[:120],
+                        (body.get("song") or "")[:120], ((body.get("country") or "")[:2]).upper())
+            return self._json({"ok": True})
 
         # ---- consume one play; the SERVER is the source of truth for the free limit ----
         if p == "/api/play/consume":
