@@ -272,21 +272,32 @@ window.IM = (function () {
     var vid = localStorage.getItem("im_vid");
     if(!vid){ vid = Date.now().toString(36) + Math.random().toString(36).slice(2,10); localStorage.setItem("im_vid", vid); }
     window.__imVid = vid;
-    function cc(){ try{ return localStorage.getItem("im_cc") || ""; }catch(_){ return ""; } }
+    function geo(){ try{ return JSON.parse(localStorage.getItem("im_geo") || "{}"); }catch(_){ return {}; } }
     function send(type, extra){
       try{
-        var b = Object.assign({ vid:vid, type:type, path:location.pathname, country:cc() }, extra || {});
+        var g = geo();
+        var b = Object.assign({ vid:vid, type:type, path:location.pathname,
+          country:g.country||"", region:g.region||"", city:g.city||"",
+          lat:g.lat, lng:g.lng, ref:document.referrer||"" }, extra || {});
         var s = JSON.stringify(b);
         if(navigator.sendBeacon) navigator.sendBeacon("/api/track", new Blob([s], {type:"application/json"}));
         else fetch("/api/track", { method:"POST", body:s, keepalive:true, headers:{"Content-Type":"application/json"} });
       }catch(_){}
     }
     window.imTrack = send;
-    /* detect country once, site-wide, so even the home page shows up on the map */
-    if(!cc()){ fetch("https://ipwho.is/?fields=country_code",{cache:"no-store"})
-      .then(function(r){return r.json();})
-      .then(function(d){ if(d && d.country_code){ try{ localStorage.setItem("im_cc", d.country_code); }catch(_){} } })
-      .catch(function(){}); }
+    /* detect approximate location once, site-wide (cached forever per browser so it
+       never re-hits the geo service), so even the home page shows up on the map */
+    if(!geo().country){
+      fetch("https://ipwho.is/?fields=country_code,city,region,latitude,longitude",{cache:"no-store"})
+        .then(function(r){return r.json();})
+        .then(function(d){ if(d && d.country_code){
+          var g = { country:d.country_code, city:d.city||"", region:d.region||"",
+                    lat:d.latitude, lng:d.longitude };
+          try{ localStorage.setItem("im_geo", JSON.stringify(g)); localStorage.setItem("im_cc", d.country_code); }catch(_){}
+          send("ping");   // re-ping so the first session carries its location
+        } })
+        .catch(function(){});
+    }
     send("pageview");
     var hb = null;
     function start(){ if(!hb) hb = setInterval(function(){ if(!document.hidden) send("ping"); }, 25000); }

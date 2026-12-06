@@ -821,7 +821,11 @@ async function lbLocation(){
   if(!country){ const reg=(navigator.language||'').split('-')[1]; if(reg) country=reg.toUpperCase(); }
   if(country && !countryName) countryName=lbCountryName(country);
   lbLoc={country,city,countryName};
-  if(country){ try{ localStorage.setItem('im_cc',country); }catch(_){} }   // feed the analytics beacon
+  if(country){ try{   // feed the analytics beacon / map with one shared geo cache
+    localStorage.setItem('im_cc',country);
+    const prev=JSON.parse(localStorage.getItem('im_geo')||'{}');
+    localStorage.setItem('im_geo',JSON.stringify(Object.assign(prev,{country,city})));
+  }catch(_){} }
   return lbLoc;
 }
 
