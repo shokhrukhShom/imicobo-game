@@ -665,7 +665,8 @@ function startPlayer(id){
     }
   });
 }
-function openOverlay(title){ $("#nowTitle").textContent = title; $("#overlay").classList.add("show"); }
+function openOverlay(title){ $("#nowTitle").textContent = title; $("#overlay").classList.add("show");
+  try{ if(window.imTrack) imTrack('yt_play',{song:(title||'').slice(0,120)}); }catch(_){} }   // analytics: which YouTube song
 function closePlayer(){ $("#overlay").classList.remove("show"); try{ player && player.stopVideo && player.stopVideo(); }catch(_){}
   try{ if(typeof PAY!=='undefined') PAY.enforce(); }catch(_){}
   try{ if(window.IM) IM.songFinished(); }catch(_){} }   // between-songs ad counter

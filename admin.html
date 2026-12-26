@@ -126,13 +126,18 @@
     </div>
 
     <div class="grid g2">
-      <div class="box"><h2>Top songs — range</h2><table><tbody id="songs"></tbody></table></div>
-      <div class="box"><h2>Top pages — range</h2><table><tbody id="pages"></tbody></table></div>
+      <div class="box"><h2>🎮 Top game songs — range</h2><table><tbody id="songs"></tbody></table></div>
+      <div class="box"><h2>📺 Top YouTube songs — range</h2><table><tbody id="ytsongs"></tbody></table></div>
     </div>
 
     <div class="grid g2">
+      <div class="box"><h2>Top pages — range</h2><table><tbody id="pages"></tbody></table></div>
       <div class="box"><h2>Top cities — range</h2><table><tbody id="cities"></tbody></table></div>
+    </div>
+
+    <div class="grid g2">
       <div class="box"><h2>Countries — range</h2><table><tbody id="countries"></tbody></table></div>
+      <div class="box"><h2>Traffic sources — range</h2><table><tbody id="referrers"></tbody></table></div>
     </div>
 
     <div class="grid g3">
@@ -140,8 +145,6 @@
       <div class="box"><h2>Browsers</h2><table><tbody id="browsers"></tbody></table></div>
       <div class="box"><h2>Operating systems</h2><table><tbody id="oses"></tbody></table></div>
     </div>
-
-    <div class="box"><h2>Traffic sources — range</h2><table><tbody id="referrers"></tbody></table></div>
   </div>
 </main>
 
@@ -256,6 +259,7 @@ async function load(){
     ['Songs sung', fmt(t.range_plays), ''],
     ['Game mic', fmt(t.mic_game), ''],
     ['YouTube mic', fmt(t.mic_youtube), 'yt'],
+    ['YouTube plays', fmt(t.yt_plays), 'yt'],
     ['Avg visit', dur(t.avg_session_secs), ''],
     ['Views / visit', t.views_per_visit, ''],
     ['Today visitors', fmt(t.today_visitors), ''],
@@ -290,7 +294,12 @@ async function load(){
   const sm=Math.max(1,...(d.top_songs||[]).map(s=>s.plays));
   $('songs').innerHTML = rows(d.top_songs,
     s=>`<tr><td>${esc(s.song)}</td><td style="width:34%"><div class="bar" style="width:${Math.round(s.plays/sm*100)}%"></div></td><td class="r">${fmt(s.plays)} <span class="muted">/ ${fmt(s.singers)}</span></td></tr>`,
-    'No songs sung in this range.');
+    'No game songs sung in this range.');
+
+  const ym=Math.max(1,...(d.top_yt||[]).map(s=>s.plays));
+  $('ytsongs').innerHTML = rows(d.top_yt,
+    s=>`<tr><td>${esc(s.song)}</td><td style="width:34%"><div class="bar yt" style="width:${Math.round(s.plays/ym*100)}%"></div></td><td class="r">${fmt(s.plays)} <span class="muted">/ ${fmt(s.singers)}</span></td></tr>`,
+    'No YouTube songs played in this range.');
 
   const pm=Math.max(1,...(d.top_pages||[]).map(p=>p.views));
   $('pages').innerHTML = rows(d.top_pages, p=>barRow(esc(p.path), p.views, pm), 'No page views in this range.');

@@ -656,6 +656,7 @@ def admin_stats(start=None, end=None, tz=0):
             "range_new": new_in_range, "range_returning": max(0, rng_visitors - new_in_range),
             "views_per_visit": round(rng_views / uvr, 1),
             "mic_game": mic(start, end, "game"), "mic_youtube": mic(start, end, "youtube"),
+            "yt_plays": _db.execute("SELECT COUNT(*) FROM events WHERE type='yt_play' AND ts>=? AND ts<?", (start, end)).fetchone()[0],
             "today_views": pv(today, now + 1), "today_visitors": uv(today, now + 1),
             "all_views":    _db.execute("SELECT COUNT(*) FROM events WHERE type='pageview'").fetchone()[0],
             "all_visitors": _db.execute("SELECT COUNT(*) FROM visitors").fetchone()[0],
@@ -690,6 +691,11 @@ def admin_stats(start=None, end=None, tz=0):
             "WHERE type='song_start' AND song<>'' AND ts>=? AND ts<? GROUP BY song ORDER BY c DESC LIMIT 25",
             (start, end)).fetchall()
         top_songs = [{"song": s, "plays": c, "singers": u} for s, c, u in songrows]
+        ytrows = _db.execute(
+            "SELECT song, COUNT(*) c, COUNT(DISTINCT vid) u FROM events "
+            "WHERE type='yt_play' AND song<>'' AND ts>=? AND ts<? GROUP BY song ORDER BY c DESC LIMIT 25",
+            (start, end)).fetchall()
+        top_yt = [{"song": s, "plays": c, "singers": u} for s, c, u in ytrows]
         # ---------- device / city / map over the range (visitors active in range) ----------
         sub = "vid IN (SELECT DISTINCT vid FROM events WHERE ts>=? AND ts<?)"
         def vgrp(col):
@@ -710,9 +716,9 @@ def admin_stats(start=None, end=None, tz=0):
                        "device": r[8] or "", "browser": r[9] or "", "live": (now - (r[7] or 0)) < LIVE_WINDOW}
                       for r in maprows]
     return {"range": {"start": start, "end": end}, "totals": totals, "live_users": live_users,
-            "daily": daily, "hourly": hourly, "top_songs": top_songs, "countries": countries,
-            "cities": cities, "top_pages": top_pages, "referrers": referrers, "devices": devices,
-            "browsers": browsers, "oses": oses, "map_points": map_points}
+            "daily": daily, "hourly": hourly, "top_songs": top_songs, "top_yt": top_yt,
+            "countries": countries, "cities": cities, "top_pages": top_pages, "referrers": referrers,
+            "devices": devices, "browsers": browsers, "oses": oses, "map_points": map_points}
 
 def visitor_detail(vid, limit=250):
     """One visitor's profile + their event timeline — powers the clickable map dots."""
