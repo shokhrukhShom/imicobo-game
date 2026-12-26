@@ -621,89 +621,117 @@ def _avg_session_secs(since):
     if cur_vid is not None: sessions.append(s_last - s_start)
     return (sum(sessions) / len(sessions)) if sessions else 0
 
-def admin_stats():
+def admin_stats(start=None, end=None, tz=0):
+    """Range-aware dashboard data. start/end are unix seconds (the admin page sends
+    local-day boundaries); tz is the admin's UTC offset in minutes so day/hour
+    buckets line up with their clock. 'live' is always real-time, not range-bound."""
     now = time.time()
-    day, month, year = _period_start("day"), _period_start("month"), _period_start("year")
+    end   = now if (end is None or end > now + 86400) else float(end)
+    start = (now - 30*86400) if (start is None or start < 0) else float(start)
+    if start > end: start, end = end, start
+    span = max(60.0, end - start)
+    tzs  = int(tz) * 60                        # seconds: UTC ts - tzs = local ts
+    today = ((int(now - tzs) // 86400) * 86400) + tzs   # UTC ts of the admin's local midnight
     with _db_lock:
-        # ---- live now (rich): geo + device + what they're doing ----
+        # ---------- live now (real-time, independent of the chosen range) ----------
         live = _db.execute(
-            """SELECT country,region,city,activity,song,path,device,browser,started,last_seen
+            """SELECT vid,country,region,city,activity,song,path,device,browser,started
                FROM visitors WHERE last_seen>? ORDER BY last_seen DESC""", (now - LIVE_WINDOW,)).fetchall()
-        live_users = [{"country": r[0] or "", "region": r[1] or "", "city": r[2] or "",
-                       "activity": r[3] or "browsing", "song": r[4] or "", "path": r[5] or "",
-                       "device": r[6] or "", "browser": r[7] or "", "secs": int(now - (r[8] or now))}
+        live_users = [{"vid": r[0], "country": r[1] or "", "region": r[2] or "", "city": r[3] or "",
+                       "activity": r[4] or "browsing", "song": r[5] or "", "path": r[6] or "",
+                       "device": r[7] or "", "browser": r[8] or "", "secs": int(now - (r[9] or now))}
                       for r in live]
-        # ---- headline counters ----
-        def pv(since): return _db.execute("SELECT COUNT(*) FROM events WHERE type='pageview' AND ts>=?", (since,)).fetchone()[0]
-        def uv(since): return _db.execute("SELECT COUNT(DISTINCT vid) FROM events WHERE ts>=?", (since,)).fetchone()[0]
-        def plays(since): return _db.execute("SELECT COUNT(*) FROM events WHERE type='song_start' AND ts>=?", (since,)).fetchone()[0]
-        total_visitors = _db.execute("SELECT COUNT(*) FROM visitors").fetchone()[0]
-        total_sessions = _db.execute("SELECT COALESCE(SUM(visits),0) FROM visitors").fetchone()[0]
-        new_today      = _db.execute("SELECT COUNT(*) FROM visitors WHERE first_seen>=?", (day,)).fetchone()[0]
-        tv             = uv(day)
-        pv_month       = pv(month) or 0
-        uv_month       = uv(month) or 1
+        # ---------- counters ----------
+        def pv(a, b): return _db.execute("SELECT COUNT(*) FROM events WHERE type='pageview' AND ts>=? AND ts<?", (a, b)).fetchone()[0]
+        def uv(a, b): return _db.execute("SELECT COUNT(DISTINCT vid) FROM events WHERE ts>=? AND ts<?", (a, b)).fetchone()[0]
+        def mic(a, b, mode): return _db.execute("SELECT COUNT(*) FROM events WHERE type='mic_connect' AND song=? AND ts>=? AND ts<?", (mode, a, b)).fetchone()[0]
+        rng_views    = pv(start, end)
+        rng_visitors = uv(start, end)
+        rng_plays    = _db.execute("SELECT COUNT(*) FROM events WHERE type='song_start' AND ts>=? AND ts<?", (start, end)).fetchone()[0]
+        new_in_range = _db.execute("SELECT COUNT(*) FROM visitors WHERE first_seen>=? AND first_seen<?", (start, end)).fetchone()[0]
+        uvr = rng_visitors or 1
         totals = {
             "live": len(live_users),
-            "today_views": pv(day),     "today_visitors": tv,
-            "month_views": pv_month,    "month_visitors": uv(month),
-            "year_views":  pv(year),    "year_visitors":  uv(year),
-            "all_views":   pv(0),       "all_visitors":   total_visitors,
-            "today_plays": plays(day),  "month_plays": plays(month), "all_plays": plays(0),
-            "new_today": new_today,     "returning_today": max(0, tv - new_today),
-            "total_sessions": total_sessions,
-            "avg_session_secs": int(_avg_session_secs(now - 7*86400)),
-            "views_per_visit": round(pv_month / uv_month, 1),
+            "range_views": rng_views, "range_visitors": rng_visitors, "range_plays": rng_plays,
+            "range_new": new_in_range, "range_returning": max(0, rng_visitors - new_in_range),
+            "views_per_visit": round(rng_views / uvr, 1),
+            "mic_game": mic(start, end, "game"), "mic_youtube": mic(start, end, "youtube"),
+            "today_views": pv(today, now + 1), "today_visitors": uv(today, now + 1),
+            "all_views":    _db.execute("SELECT COUNT(*) FROM events WHERE type='pageview'").fetchone()[0],
+            "all_visitors": _db.execute("SELECT COUNT(*) FROM visitors").fetchone()[0],
+            "all_plays":    _db.execute("SELECT COUNT(*) FROM events WHERE type='song_start'").fetchone()[0],
+            "total_sessions": _db.execute("SELECT COALESCE(SUM(visits),0) FROM visitors").fetchone()[0],
+            "avg_session_secs": int(_avg_session_secs(start)),
         }
-        # ---- time series ----
+        # ---------- time series, bucketed in the admin's local time ----------
         drows = _db.execute(
-            "SELECT CAST(ts/86400 AS INT) d, COUNT(*) pv, COUNT(DISTINCT vid) uv "
-            "FROM events WHERE type='pageview' AND ts>=? GROUP BY d ORDER BY d", (now - 30*86400,)).fetchall()
+            "SELECT CAST((ts-?)/86400 AS INT) d, COUNT(*) pv, COUNT(DISTINCT vid) uv "
+            "FROM events WHERE type='pageview' AND ts>=? AND ts<? GROUP BY d ORDER BY d", (tzs, start, end)).fetchall()
         daily = [{"date": _dt.datetime.utcfromtimestamp(d*86400).strftime("%Y-%m-%d"),
                   "views": p, "visitors": u} for d, p, u in drows]
-        hrows = _db.execute(
-            "SELECT CAST(ts/3600 AS INT) h, COUNT(*) c FROM events WHERE type='pageview' AND ts>=? "
-            "GROUP BY h ORDER BY h", (now - 24*3600,)).fetchall()
-        hourly = [{"hour": _dt.datetime.utcfromtimestamp(h*3600).strftime("%H:00"), "views": c} for h, c in hrows]
-        # ---- breakdowns (this month) ----
-        def grp(col, where="", args=()):
+        hourly = []
+        if span <= 3*86400 + 60:
+            hrows = _db.execute(
+                "SELECT CAST((ts-?)/3600 AS INT) h, COUNT(*) c FROM events WHERE type='pageview' AND ts>=? AND ts<? "
+                "GROUP BY h ORDER BY h", (tzs, start, end)).fetchall()
+            hourly = [{"hour": _dt.datetime.utcfromtimestamp(h*3600).strftime("%a %H:00"), "views": c} for h, c in hrows]
+        # ---------- breakdowns over the range (from events) ----------
+        def egrp(col):
             return _db.execute(f"SELECT {col} k, COUNT(DISTINCT vid) c FROM events "
-                               f"WHERE ts>=? {where} GROUP BY k ORDER BY c DESC LIMIT 25",
-                               (month, *args)).fetchall()
-        countries = [{"country": k, "visitors": c} for k, c in grp("country", "AND country<>''")]
+                               f"WHERE ts>=? AND ts<? AND {col}<>'' GROUP BY k ORDER BY c DESC LIMIT 25",
+                               (start, end)).fetchall()
+        countries = [{"country": k, "visitors": c} for k, c in egrp("country")]
+        referrers = [{"source": k, "visitors": c} for k, c in egrp("meta")]
         top_pages = [{"path": k, "views": c} for k, c in _db.execute(
-            "SELECT path k, COUNT(*) c FROM events WHERE type='pageview' AND ts>=? AND path<>'' "
-            "GROUP BY k ORDER BY c DESC LIMIT 20", (month,)).fetchall()]
-        referrers = [{"source": k, "visitors": c} for k, c in _db.execute(
-            "SELECT meta k, COUNT(DISTINCT vid) c FROM events WHERE ts>=? AND meta<>'' "
-            "GROUP BY k ORDER BY c DESC LIMIT 15", (month,)).fetchall()]
+            "SELECT path k, COUNT(*) c FROM events WHERE type='pageview' AND ts>=? AND ts<? AND path<>'' "
+            "GROUP BY k ORDER BY c DESC LIMIT 20", (start, end)).fetchall()]
         songrows = _db.execute(
             "SELECT song, COUNT(*) c, COUNT(DISTINCT vid) u FROM events "
-            "WHERE type='song_start' AND song<>'' AND ts>=? GROUP BY song ORDER BY c DESC LIMIT 25", (month,)).fetchall()
+            "WHERE type='song_start' AND song<>'' AND ts>=? AND ts<? GROUP BY song ORDER BY c DESC LIMIT 25",
+            (start, end)).fetchall()
         top_songs = [{"song": s, "plays": c, "singers": u} for s, c, u in songrows]
-        # ---- device / city breakdowns from the visitors table (active this month) ----
+        # ---------- device / city / map over the range (visitors active in range) ----------
+        sub = "vid IN (SELECT DISTINCT vid FROM events WHERE ts>=? AND ts<?)"
         def vgrp(col):
-            return _db.execute(f"SELECT {col} k, COUNT(*) c FROM visitors WHERE last_seen>=? AND {col}<>'' "
-                               f"GROUP BY k ORDER BY c DESC LIMIT 20", (month,)).fetchall()
+            return _db.execute(f"SELECT {col} k, COUNT(*) c FROM visitors WHERE {col}<>'' AND {sub} "
+                               f"GROUP BY k ORDER BY c DESC LIMIT 20", (start, end)).fetchall()
         devices  = [{"name": k, "count": c} for k, c in vgrp("device")]
         browsers = [{"name": k, "count": c} for k, c in vgrp("browser")]
         oses     = [{"name": k, "count": c} for k, c in vgrp("os")]
-        cityrows = _db.execute(
-            "SELECT city, country, COUNT(*) c FROM visitors WHERE last_seen>=? AND city<>'' "
-            "GROUP BY city,country ORDER BY c DESC LIMIT 30", (month,)).fetchall()
+        cityrows = _db.execute(f"SELECT city, country, COUNT(*) c FROM visitors WHERE city<>'' AND {sub} "
+                               f"GROUP BY city,country ORDER BY c DESC LIMIT 30", (start, end)).fetchall()
         cities = [{"city": ci, "country": co, "visitors": c} for ci, co, c in cityrows]
-        # ---- map points: recent visitors with coordinates ----
         maprows = _db.execute(
-            "SELECT lat,lng,city,country,activity,song,last_seen FROM visitors "
-            "WHERE lat IS NOT NULL AND lng IS NOT NULL AND last_seen>=? ORDER BY last_seen DESC LIMIT 800",
-            (now - 30*86400,)).fetchall()
-        map_points = [{"lat": r[0], "lng": r[1], "city": r[2] or "", "country": r[3] or "",
-                       "activity": r[4] or "", "song": r[5] or "", "secs": int(now - (r[6] or now)),
-                       "live": (now - (r[6] or 0)) < LIVE_WINDOW} for r in maprows]
-    return {"totals": totals, "live_users": live_users, "daily": daily, "hourly": hourly,
-            "top_songs": top_songs, "countries": countries, "cities": cities, "top_pages": top_pages,
-            "referrers": referrers, "devices": devices, "browsers": browsers, "oses": oses,
-            "map_points": map_points}
+            f"SELECT vid,lat,lng,city,country,activity,song,last_seen,device,browser FROM visitors "
+            f"WHERE lat IS NOT NULL AND lng IS NOT NULL AND {sub} ORDER BY last_seen DESC LIMIT 1000",
+            (start, end)).fetchall()
+        map_points = [{"vid": r[0], "lat": r[1], "lng": r[2], "city": r[3] or "", "country": r[4] or "",
+                       "activity": r[5] or "", "song": r[6] or "", "secs": int(now - (r[7] or now)),
+                       "device": r[8] or "", "browser": r[9] or "", "live": (now - (r[7] or 0)) < LIVE_WINDOW}
+                      for r in maprows]
+    return {"range": {"start": start, "end": end}, "totals": totals, "live_users": live_users,
+            "daily": daily, "hourly": hourly, "top_songs": top_songs, "countries": countries,
+            "cities": cities, "top_pages": top_pages, "referrers": referrers, "devices": devices,
+            "browsers": browsers, "oses": oses, "map_points": map_points}
+
+def visitor_detail(vid, limit=250):
+    """One visitor's profile + their event timeline — powers the clickable map dots."""
+    if not vid: return {"error": "no vid"}
+    with _db_lock:
+        v = _db.execute("""SELECT vid,first_seen,last_seen,ip,country,region,city,lat,lng,
+                                  ua,device,browser,os,referrer,visits,pageviews,plays,activity,song
+                           FROM visitors WHERE vid=?""", (vid,)).fetchone()
+        evs = _db.execute("SELECT ts,type,path,song,meta FROM events WHERE vid=? ORDER BY ts DESC LIMIT ?",
+                          (vid, limit)).fetchall()
+    if not v: return {"error": "not found"}
+    profile = {"vid": v[0], "first_seen": v[1], "last_seen": v[2], "ip": v[3] or "", "country": v[4] or "",
+               "region": v[5] or "", "city": v[6] or "", "lat": v[7], "lng": v[8], "ua": v[9] or "",
+               "device": v[10] or "", "browser": v[11] or "", "os": v[12] or "", "referrer": v[13] or "",
+               "visits": v[14] or 0, "pageviews": v[15] or 0, "plays": v[16] or 0,
+               "activity": v[17] or "", "song": v[18] or ""}
+    events = [{"ts": t, "type": ty, "path": pa or "", "song": so or "", "meta": me or ""}
+              for t, ty, pa, so, me in evs]
+    return {"profile": profile, "events": events}
 
 def prune_analytics():
     """Keep the tables from growing forever: drop old events + long-dead visitor rows."""
@@ -1042,7 +1070,16 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/admin/stats":
             if not is_admin(self._session_email()):
                 return self._json({"error": "unauthorized"}, 403)
-            return self._json(admin_stats())
+            def _n(name):
+                try: return float(self._q(u, name))
+                except Exception: return None
+            return self._json(admin_stats(_n("from"), _n("to"), int(_n("tz") or 0)))
+
+        # ---- one visitor's full interaction timeline (for the clickable map dots) ----
+        if p == "/api/admin/visitor":
+            if not is_admin(self._session_email()):
+                return self._json({"error": "unauthorized"}, 403)
+            return self._json(visitor_detail(self._q(u, "vid")))
 
         # ---- beta singing game: list playable songs (folders with all 4 files) ----
         if p == "/api/beta/songs":
@@ -1305,7 +1342,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception: body = {}
             vid = "".join(ch for ch in (body.get("vid") or "") if ch.isalnum() or ch in "-_")[:40]
             typ = body.get("type") or "pageview"
-            if typ not in ("pageview", "ping", "song_start", "song_end"): typ = "pageview"
+            if typ not in ("pageview", "ping", "song_start", "song_end", "mic_connect", "yt_play"): typ = "pageview"
             if not vid: return self._json({"ok": False})
             def _num(v):
                 try: return round(float(v), 4)

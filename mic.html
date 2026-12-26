@@ -182,7 +182,8 @@ async function join(){
     dc=pc.createDataChannel('pitch');           // phone → screen: character meta, then the detected note
     dc.onopen=()=>{ $('state').innerHTML='You are <b>live</b> — sing!'; sendMeta(); };
     pc.onconnectionstatechange=()=>{ const s=pc.connectionState;
-      if(s==='connected'){ startAudioAnalysis(); }
+      if(s==='connected'){ startAudioAnalysis();
+        if(!window.__micLogged){ window.__micLogged=true; if(window.imTrack) imTrack('mic_connect',{song: YT?'youtube':'game'}); } }
       else if(s==='failed'){ $('state').textContent='Connection failed — try again.'; }
       else if(s==='disconnected'){ $('state').textContent='Reconnecting…'; } };
     // live view themed to the character
@@ -271,6 +272,32 @@ $('name').addEventListener('input',()=>{ nameEdited=true; });
 $('vol').addEventListener('input',e=>{ VOL=+e.target.value; if(master) master.gain.value=VOL; });
 $('code').addEventListener('input',e=>{ e.target.value=e.target.value.replace(/\D/g,'').slice(0,6); });
 const q=new URLSearchParams(location.search).get('c'); if(q) $('code').value=q.replace(/\D/g,'').slice(0,6);
+
+/* ---- first-party analytics beacon (standalone so this phone page stays light) ----
+   shares the same anonymous id/geo cache as the rest of the site; labels the path
+   so the admin can tell a YouTube-karaoke mic from a game mic. */
+(function(){ try{
+  var vid=localStorage.getItem('im_vid');
+  if(!vid){ vid=Date.now().toString(36)+Math.random().toString(36).slice(2,10); localStorage.setItem('im_vid',vid); }
+  function geo(){ try{ return JSON.parse(localStorage.getItem('im_geo')||'{}'); }catch(_){ return {}; } }
+  var label='/mic.html'+(YT?'?yt':'');
+  function send(type,extra){ try{ var g=geo();
+    var b=Object.assign({vid:vid,type:type,path:label,country:g.country||'',region:g.region||'',
+      city:g.city||'',lat:g.lat,lng:g.lng,ref:document.referrer||''},extra||{});
+    var s=JSON.stringify(b);
+    if(navigator.sendBeacon) navigator.sendBeacon('/api/track',new Blob([s],{type:'application/json'}));
+    else fetch('/api/track',{method:'POST',body:s,keepalive:true,headers:{'Content-Type':'application/json'}});
+  }catch(_){} }
+  window.imTrack=send;
+  if(!geo().country){ fetch('https://ipwho.is/?fields=country_code,city,region,latitude,longitude',{cache:'no-store'})
+    .then(function(r){return r.json();})
+    .then(function(d){ if(d&&d.country_code){ try{ localStorage.setItem('im_geo',JSON.stringify(
+      {country:d.country_code,city:d.city||'',region:d.region||'',lat:d.latitude,lng:d.longitude})); }catch(_){} } })
+    .catch(function(){}); }
+  send('pageview');
+  var hb=setInterval(function(){ if(!document.hidden) send('ping'); },25000);
+  document.addEventListener('visibilitychange',function(){ if(!document.hidden) send('ping'); });
+}catch(_){} })();
 </script>
 </body>
 </html>
