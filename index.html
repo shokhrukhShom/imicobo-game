@@ -25,118 +25,165 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta name="theme-color" content="#05070a">
+<meta name="theme-color" content="#0a0c10">
 <style>
-  :root{--bg:#0a0c10;--panel:#141922;--panel2:#1b2230;--line:#2a3340;--ink:#e8eef5;--dim:#8593a5;
-    --accent:#5eead4;--accent2:#22d3ee;--gold:#fcd34d}
+  :root{--bg:#0a0c10;--panel:#141922;--panel2:#1b2230;--line:#2a3340;--ink:#e8eef5;--dim:#8fa0b4;
+    --c1:#22d3ee;--c2:#a855f7;--c3:#ec4899;--c4:#fcd34d;--c5:#4ade80;--c6:#fb7185;--accent:#5eead4}
   *{box-sizing:border-box}
   html,body{margin:0;min-height:100%}
-  body{background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-    min-height:100vh;display:flex;flex-direction:column;overflow-x:hidden}
-  .bg{position:fixed;inset:0;z-index:0;overflow:hidden;background:radial-gradient(circle at 30% 12%,#102236,#070b12 60%)}
-  .bg::before,.bg::after{content:'';position:absolute;width:62vmax;height:62vmax;border-radius:50%;filter:blur(60px);opacity:.4;will-change:transform}
-  .bg::before{background:#1e6b8c;left:-14vmax;top:-16vmax;animation:d1 28s ease-in-out infinite alternate}
-  .bg::after{background:#6b2e8c;right:-14vmax;bottom:-16vmax;animation:d2 34s ease-in-out infinite alternate}
-  @keyframes d1{to{transform:translate(24vmax,18vmax)}}
-  @keyframes d2{to{transform:translate(-22vmax,-14vmax)}}
+  body{background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-x:hidden}
+  a{text-decoration:none;color:inherit}
+  .grad{background:linear-gradient(90deg,var(--c1),var(--c2),var(--c3),var(--c4));background-size:300% 100%;
+    -webkit-background-clip:text;background-clip:text;color:transparent;animation:hue 8s linear infinite}
+  @keyframes hue{to{background-position:300% 0}}
+  .btn{display:inline-block;font-weight:900;border-radius:14px;padding:15px 26px;font-size:16px;cursor:pointer;
+    transition:transform .14s, box-shadow .14s;border:0}
+  .btn.big{background:linear-gradient(90deg,var(--c1),var(--c3));color:#0a0c10;box-shadow:0 10px 34px rgba(236,72,153,.35)}
+  .btn.big:hover{transform:translateY(-3px) scale(1.02);box-shadow:0 16px 44px rgba(34,211,238,.45)}
+  .btn.ghost{background:rgba(255,255,255,.06);color:#fff;border:1.5px solid rgba(255,255,255,.4);backdrop-filter:blur(6px)}
+  .btn.ghost:hover{border-color:#fff;transform:translateY(-3px)}
 
-  .wrap{position:relative;z-index:1;flex:1;width:100%;max-width:1040px;margin:0 auto;padding:46px 20px 26px;display:flex;flex-direction:column}
-  .brand{font-size:13px;letter-spacing:4px;text-transform:uppercase;color:var(--dim)}
-  h1{font-size:clamp(34px,6vw,58px);font-weight:800;margin:6px 0 6px;line-height:1.05}
-  .sub{color:var(--dim);font-size:clamp(15px,2vw,18px);margin:0 0 30px;max-width:560px}
+  /* nav */
+  .nav{position:absolute;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:16px 22px}
+  .nav .logo{font-weight:900;font-size:20px;letter-spacing:.3px;text-shadow:0 2px 12px rgba(0,0,0,.5)}
+  .nav .logo span{color:var(--c1)}
 
-  a.card{display:block;text-decoration:none;color:var(--ink);background:var(--panel);border:1px solid var(--line);
-    border-radius:22px;overflow:hidden;position:relative;transition:.16s}
-  a.card:hover{transform:translateY(-4px);border-color:var(--accent)}
-  .card .glow{position:absolute;inset:0;z-index:0;opacity:.16;background:radial-gradient(circle at 85% -10%,var(--g,#5eead4),transparent 55%)}
-  .card .in{position:relative;z-index:1}
+  /* hero */
+  .hero{position:relative;min-height:94vh;display:flex;flex-direction:column;justify-content:center;align-items:center;
+    text-align:center;padding:90px 20px 60px;overflow:hidden}
+  .hero-vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}
+  .hero-ov{position:absolute;inset:0;z-index:1;pointer-events:none;background:
+    linear-gradient(180deg,rgba(10,12,16,.30) 0%,rgba(10,12,16,.12) 38%,rgba(10,12,16,.92) 100%),
+    linear-gradient(120deg,rgba(168,85,247,.45),rgba(236,72,153,.30) 46%,rgba(34,211,238,.40))}
+  .hero-in{position:relative;z-index:2;max-width:860px}
+  .pill-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:20px}
+  .pill{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);border-radius:999px;
+    padding:7px 15px;font-size:13.5px;font-weight:700;backdrop-filter:blur(8px)}
+  .hero h1{font-size:clamp(38px,7vw,78px);font-weight:900;line-height:1.02;margin:0 0 18px;letter-spacing:-.5px;
+    text-shadow:0 4px 30px rgba(0,0,0,.5)}
+  .hero .sub{font-size:clamp(16px,2.1vw,20px);color:#dfe8f2;max-width:620px;margin:0 auto 30px;text-shadow:0 2px 14px rgba(0,0,0,.6)}
+  .cta-row{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+  .scroll-cue{position:absolute;bottom:22px;left:0;right:0;z-index:2;text-align:center;color:#fff;opacity:.7;font-size:22px;animation:bob 1.8s ease-in-out infinite}
+  @keyframes bob{50%{transform:translateY(8px)}}
 
-  /* hero game card */
-  .hero{padding:30px 28px;margin-bottom:16px}
-  .hero .ic{font-size:52px;line-height:1}
-  .hero .ct{font-size:clamp(24px,3.6vw,34px);font-weight:800;margin:10px 0 6px}
-  .hero .cd{color:var(--dim);font-size:16px;max-width:620px}
-  .hero .go{display:inline-block;margin-top:16px;background:var(--accent);color:#06231f;font-weight:800;
-    border-radius:12px;padding:12px 22px;font-size:15px}
-  .hero{--g:#4ade80}
+  /* section shell */
+  section{position:relative;z-index:1}
+  .sec-h{text-align:center;font-size:clamp(26px,4vw,40px);font-weight:900;margin:0 0 8px}
+  .sec-sub{text-align:center;color:var(--dim);margin:0 auto 34px;max-width:560px}
+  .how{max-width:1040px;margin:0 auto;padding:70px 20px 40px}
+  .how-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center}
+  @media(max-width:820px){.how-grid{grid-template-columns:1fr;gap:28px}}
+  .step{display:flex;gap:16px;align-items:flex-start;margin-bottom:22px}
+  .step .num{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:19px;
+    color:#0a0c10;background:linear-gradient(135deg,var(--c1),var(--c3))}
+  .step:nth-child(2) .num{background:linear-gradient(135deg,var(--c2),var(--c4))}
+  .step:nth-child(3) .num{background:linear-gradient(135deg,var(--c5),var(--c1))}
+  .step b{font-size:18px} .step p{margin:3px 0 0;color:var(--dim);font-size:15px}
+  .phone{justify-self:center;position:relative;width:100%;max-width:272px;aspect-ratio:9/16;border-radius:34px;overflow:hidden;
+    border:7px solid #11151c;box-shadow:0 20px 60px rgba(168,85,247,.35),0 0 0 2px rgba(255,255,255,.06);background:#000}
+  .phone video{width:100%;height:100%;object-fit:cover;display:block}
+  .unmute{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.6);color:#fff;
+    border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:7px 14px;font-size:13px;font-weight:700;cursor:pointer;backdrop-filter:blur(6px)}
 
-  .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
-  .mini{padding:22px 20px}
-  .mini .ic{font-size:36px}
-  .mini .ct{font-size:19px;font-weight:800;margin:8px 0 4px}
-  .mini .cd{color:var(--dim);font-size:14px}
-  .mini .go{color:var(--accent);font-weight:700;font-size:14px;margin-top:10px;display:inline-block}
-  .yt{--g:#f87171}.studio{--g:#22d3ee}
+  /* features */
+  .features{max-width:1040px;margin:0 auto;padding:30px 20px 10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+  .feat{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:24px 20px;position:relative;overflow:hidden;transition:.16s}
+  .feat:hover{transform:translateY(-5px)}
+  .feat:before{content:"";position:absolute;inset:0 0 auto 0;height:4px;background:var(--fg,var(--c1))}
+  .feat .fic{font-size:38px;margin-bottom:10px} .feat h3{margin:0 0 6px;font-size:19px;font-weight:800}
+  .feat p{margin:0;color:var(--dim);font-size:14.5px}
+  .f1{--fg:linear-gradient(90deg,var(--c1),var(--c2))} .f2{--fg:linear-gradient(90deg,var(--c3),var(--c6))}
+  .f3{--fg:linear-gradient(90deg,var(--c4),var(--c5))} .f4{--fg:linear-gradient(90deg,var(--c2),var(--c1))}
 
-  html.adfree .ad-banner{display:none !important}
-  .ad-banner{position:relative;z-index:1;max-width:1040px;margin:26px auto 0;padding:0 20px;display:flex;justify-content:center}
-  .house-ad{width:100%;max-width:728px;border:1px dashed var(--line);border-radius:12px;padding:14px;text-align:center;color:var(--dim);font-size:14px;background:var(--panel)}
-  .house-ad a{color:var(--accent);text-decoration:none;font-weight:700}
-  footer{position:relative;z-index:1;text-align:center;color:var(--dim);font-size:12.5px;padding:22px}
-  footer a{color:var(--dim);text-decoration:none;margin:0 8px}
-  footer a:hover{color:var(--accent)}
-
-  .lb{position:relative;z-index:1;width:100%;max-width:1040px;margin:40px auto 0;padding:0 20px}
-  .lb h2{font-size:22px;font-weight:800;margin:0 0 12px;display:flex;align-items:center;gap:8px}
-  .lb-tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
-  .lb-tab{background:var(--panel);border:1px solid var(--line);color:var(--dim);border-radius:999px;
-    padding:7px 16px;font-size:13px;font-weight:700;cursor:pointer;transition:.15s}
-  .lb-tab.on{background:var(--accent);color:#06231f;border-color:var(--accent)}
-  .lb-list{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
-  .lb-row{display:grid;grid-template-columns:40px 1fr auto;gap:12px;align-items:center;
-    padding:11px 16px;border-top:1px solid var(--line)}
+  /* leaderboard */
+  .lb{width:100%;max-width:1040px;margin:50px auto 0;padding:0 20px}
+  .lb h2{font-size:clamp(24px,4vw,34px);font-weight:900;margin:0 0 14px;text-align:center}
+  .lb-tabs{display:flex;gap:8px;margin:0 auto 16px;flex-wrap:wrap;justify-content:center}
+  .lb-tab{background:var(--panel);border:1px solid var(--line);color:var(--dim);border-radius:999px;padding:8px 18px;font-size:13px;font-weight:700;cursor:pointer;transition:.15s}
+  .lb-tab.on{background:linear-gradient(90deg,var(--c1),var(--c3));color:#0a0c10;border-color:transparent}
+  .lb-list{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;max-width:680px;margin:0 auto}
+  .lb-row{display:grid;grid-template-columns:40px 1fr auto;gap:12px;align-items:center;padding:12px 16px;border-top:1px solid var(--line)}
   .lb-row:first-child{border-top:none}
   .lb-rank{font:800 16px ui-monospace,monospace;color:var(--dim);text-align:center}
   .lb-name{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .lb-sub{color:var(--dim);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .lb-score{font:800 16px ui-monospace,monospace;color:var(--accent)}
+  .lb-score{font:800 16px ui-monospace,monospace;color:var(--c1)}
   .lb-empty{padding:26px 16px;text-align:center;color:var(--dim);font-size:14px}
+
+  /* final CTA band */
+  .cta-band{position:relative;z-index:1;text-align:center;margin:64px 20px 10px;padding:54px 20px;border-radius:26px;max-width:1000px;
+    margin-left:auto;margin-right:auto;overflow:hidden;
+    background:linear-gradient(120deg,rgba(34,211,238,.16),rgba(168,85,247,.16),rgba(236,72,153,.16));border:1px solid var(--line)}
+  .cta-band h2{font-size:clamp(26px,4vw,40px);font-weight:900;margin:0 0 20px}
+
+  /* studio strip (intentionally small) */
+  .studio-strip{max-width:1000px;margin:26px auto 0;padding:14px 20px;display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap;
+    background:var(--panel);border:1px dashed var(--line);border-radius:14px;color:var(--dim);font-size:14px;text-align:center}
+  .studio-strip b{color:var(--ink)} .studio-strip a{color:var(--c1);font-weight:700;white-space:nowrap}
+
+  html.adfree .ad-banner{display:none !important}
+  .ad-banner{position:relative;z-index:1;max-width:1040px;margin:28px auto 0;padding:0 20px;display:flex;justify-content:center}
+  .house-ad{width:100%;max-width:728px;border:1px dashed var(--line);border-radius:12px;padding:14px;text-align:center;color:var(--dim);font-size:14px;background:var(--panel)}
+  .house-ad a{color:var(--c1);text-decoration:none;font-weight:700}
+  footer{position:relative;z-index:1;text-align:center;color:var(--dim);font-size:12.5px;padding:30px 22px 40px}
+  footer a{color:var(--dim);margin:0 8px} footer a:hover{color:var(--c1)}
 </style>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7486840016944841" crossorigin="anonymous"></script>
 </head>
 <body>
-  <div class="bg"></div>
-  <div class="wrap">
-    <div id="imTop" style="position:absolute;top:18px;right:20px;z-index:2"></div>
-    <div class="brand">iMicobo</div>
-    <h1>Free Karaoke Online</h1>
-    <p class="sub">Use your phones as the mics — no app to install.</p>
+  <nav class="nav">
+    <div class="logo">i<span>Micobo</span></div>
+    <div id="imTop"></div>
+  </nav>
 
-    <a class="card hero" href="/game.html">
-      <div class="glow"></div>
-      <div class="in">
-        <div class="ic">🎤</div>
-        <div class="ct">Karaoke Battle Game</div>
-        <div class="cd">Sing solo or battle up to 6 friends. Scored live on your pitch and timing, with combos, characters, and a winner screen. Record your session and download the video.</div>
-        <span class="go">Play now →</span>
+  <header class="hero">
+    <video class="hero-vid" autoplay muted loop playsinline preload="auto" poster="/og.png">
+      <source src="/imicobo-promo-video.mp4" type="video/mp4">
+    </video>
+    <div class="hero-ov"></div>
+    <div class="hero-in">
+      <div class="pill-row">
+        <span class="pill">📱 Your phone is the mic</span>
+        <span class="pill">✅ No app · no setup</span>
+        <span class="pill">🆓 100% free</span>
       </div>
-    </a>
-
-    <div class="row">
-      <a class="card mini yt" href="/youtube.html">
-        <div class="glow"></div>
-        <div class="in">
-          <div class="ic">📺</div>
-          <div class="ct">YouTube Karaoke</div>
-          <div class="cd">Sing along to any YouTube karaoke video, lyrics on screen. Just for fun — no scoring.</div>
-          <span class="go">Open →</span>
-        </div>
-      </a>
-
-      <a class="card mini studio" href="/studio.html">
-        <div class="glow"></div>
-        <div class="in">
-          <div class="ic">🎛️</div>
-          <div class="ct">Karaoke Studio</div>
-          <div class="cd">Make your own karaoke: split vocals, sync lyrics, extract the melody (MIDI), and export a song for the game — all in your browser.</div>
-          <span class="go">Create →</span>
-        </div>
-      </a>
+      <h1>Sing Karaoke Online<br><span class="grad">Your Phone Is the Mic</span></h1>
+      <p class="sub">Open iMicobo on any screen, scan the QR with your phone, and sing. Battle up to 6 friends, chase high scores, or sing any song from YouTube — nothing to install.</p>
+      <div class="cta-row">
+        <a class="btn big" href="/game.html">🎤 Start Singing Free</a>
+        <a class="btn ghost" href="/youtube.html">📺 YouTube Karaoke</a>
+      </div>
     </div>
-  </div>
+    <div class="scroll-cue">▼</div>
+  </header>
+
+  <section class="how">
+    <h2 class="sec-h">Sing in <span class="grad">3 seconds</span></h2>
+    <p class="sec-sub">No downloads, no accounts, no cables. If you can scan a QR code, you can sing.</p>
+    <div class="how-grid">
+      <div class="steps">
+        <div class="step"><div class="num">1</div><div><b>Open imicobo.com</b><p>On your TV, laptop, or any screen with a browser.</p></div></div>
+        <div class="step"><div class="num">2</div><div><b>Scan the QR code</b><p>Point your phone's camera at the screen — your phone instantly becomes a wireless microphone. No app to install.</p></div></div>
+        <div class="step"><div class="num">3</div><div><b>Pick a song &amp; sing</b><p>Lyrics and your live score light up the big screen. Add up to 6 phones and battle your friends.</p></div></div>
+      </div>
+      <div class="phone">
+        <video id="howVid" muted loop playsinline preload="metadata" poster="/og.png">
+          <source src="/instruction-video.mp4" type="video/mp4">
+        </video>
+        <button class="unmute" id="unmute">🔇 Tap for sound</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="features">
+    <div class="feat f1"><div class="fic">📱</div><h3>Phone = Microphone</h3><p>Every phone becomes a wireless mic over the internet. Nothing to download or pair.</p></div>
+    <div class="feat f2"><div class="fic">👥</div><h3>Play with friends</h3><p>Up to 6 mics at once — duet together or battle for the top score.</p></div>
+    <div class="feat f3"><div class="fic">🏆</div><h3>Scores &amp; leaderboards</h3><p>Live pitch scoring, combos, and global + by-country leaderboards.</p></div>
+    <div class="feat f4"><div class="fic">📺</div><h3>YouTube karaoke</h3><p>Can't find a song? Sing along to any YouTube video with on-screen lyrics.</p></div>
+  </section>
 
   <section class="lb">
-    <h2>🏆 Leaderboard</h2>
+    <h2>🏆 This month's top singers</h2>
     <div class="lb-tabs">
       <button class="lb-tab on" data-scope="month">This Month</button>
       <button class="lb-tab" data-scope="year">This Year</button>
@@ -145,13 +192,39 @@
     <div class="lb-list" id="lbList"><div class="lb-empty">Loading…</div></div>
   </section>
 
+  <div class="cta-band">
+    <h2>Ready to sing? 🎉</h2>
+    <a class="btn big" href="/game.html">🎤 Start Singing Free</a>
+  </div>
+
+  <div class="studio-strip">
+    <span>🎛️ Power user? <b>Karaoke Studio</b> removes vocals, syncs lyrics &amp; builds your own tracks — all in the browser.</span>
+    <a href="/studio.html">Open Studio →</a>
+  </div>
+
   <div class="ad-banner" id="homeBanner"></div>
 
   <footer>
     <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a> · <span>© 2026 iMicobo</span>
   </footer>
+
   <script src="/imicobo.js"></script>
   <script>IM.refresh().then(()=>IM.mountBanner(document.getElementById('homeBanner')));</script>
+  <script>
+  /* hero video: force play (muted autoplay) on browsers that need a nudge */
+  (function(){ var v=document.querySelector('.hero-vid'); if(v){ v.muted=true; var p=v.play(); if(p&&p.catch) p.catch(function(){}); } })();
+  /* how-to video: play only while visible to save bandwidth; tap to unmute */
+  (function(){
+    var v=document.getElementById('howVid'), btn=document.getElementById('unmute'); if(!v) return;
+    if('IntersectionObserver' in window){
+      new IntersectionObserver(function(es){ es.forEach(function(e){
+        if(e.isIntersecting){ v.play&&v.play().catch(function(){}); } else { v.pause&&v.pause(); }
+      }); },{threshold:.4}).observe(v);
+    } else { v.play&&v.play().catch(function(){}); }
+    if(btn) btn.onclick=function(){ v.muted=!v.muted; if(!v.muted) v.play&&v.play().catch(function(){});
+      btn.textContent=v.muted?'🔇 Tap for sound':'🔊 Sound on'; };
+  })();
+  </script>
   <script>
   (function(){
     var list=document.getElementById('lbList'); if(!list) return;
