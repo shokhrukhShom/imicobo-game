@@ -58,14 +58,17 @@
     linear-gradient(120deg,rgba(168,85,247,.18),rgba(236,72,153,.10) 46%,rgba(34,211,238,.16))}
   .hero-in{position:relative;z-index:2;max-width:860px}
   .pill-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-bottom:20px}
-  .pill{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);border-radius:999px;
-    padding:7px 15px;font-size:13.5px;font-weight:700;backdrop-filter:blur(8px)}
+  .pill{display:inline-flex;align-items:center;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);
+    border-radius:999px;padding:7px 15px;font-size:13.5px;font-weight:700;backdrop-filter:blur(8px)}
+  .pill svg{width:15px;height:15px;margin-right:7px;flex:none;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  .p1 svg{stroke:#22d3ee}.p2 svg{stroke:#4ade80}.p3 svg{fill:#fcd34d;stroke:none}
   .hero h1{font-size:clamp(34px,6vw,66px);font-weight:900;line-height:1.02;margin:0 0 16px;letter-spacing:-.5px;
     text-shadow:0 4px 30px rgba(0,0,0,.65)}
   .hero .sub{font-size:clamp(16px,2.1vw,20px);color:#dfe8f2;max-width:620px;margin:0 auto 30px;text-shadow:0 2px 14px rgba(0,0,0,.6)}
   .cta-row{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
-  .scroll-cue{position:absolute;bottom:22px;left:0;right:0;z-index:2;text-align:center;color:#fff;opacity:.7;font-size:22px;animation:bob 1.8s ease-in-out infinite}
-  @keyframes bob{50%{transform:translateY(8px)}}
+  .hero-sound{position:absolute;bottom:18px;right:18px;z-index:3;background:rgba(0,0,0,.5);color:#fff;line-height:1;
+    border:1px solid rgba(255,255,255,.4);border-radius:999px;padding:9px 15px;font-size:13px;font-weight:700;cursor:pointer;backdrop-filter:blur(8px);transition:.14s}
+  .hero-sound:hover{background:rgba(0,0,0,.72);transform:translateY(-2px)}
 
   /* section shell */
   section{position:relative;z-index:1}
@@ -144,9 +147,9 @@
     <div class="hero-ov"></div>
     <div class="hero-in">
       <div class="pill-row">
-        <span class="pill">📱 Your phone is the mic</span>
-        <span class="pill">✅ No app · no setup</span>
-        <span class="pill">🆓 100% free</span>
+        <span class="pill p1"><svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2.5"/><line x1="10.5" y1="18" x2="13.5" y2="18"/></svg>Your phone is the mic</span>
+        <span class="pill p2"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>No app · no setup</span>
+        <span class="pill p3"><svg viewBox="0 0 24 24"><path d="M12 2 L13.9 9.4 L21.5 11 L13.9 12.6 L12 20 L10.1 12.6 L2.5 11 L10.1 9.4 Z"/></svg>100% free</span>
       </div>
       <h1>Sing Karaoke Online<br><span class="grad">Your Phone Is the Mic</span></h1>
       <p class="sub">Open iMicobo on any screen, scan the QR with your phone, and sing. Battle up to 6 friends, chase high scores, or sing any song from YouTube — nothing to install.</p>
@@ -155,6 +158,7 @@
         <a class="btn ghost" href="/youtube.html">📺 YouTube Karaoke</a>
       </div>
     </div>
+    <button class="hero-sound" id="heroSound">🔇 Tap for sound</button>
   </header>
 
   <section class="how">
@@ -211,8 +215,19 @@
   <script src="/imicobo.js"></script>
   <script>IM.refresh().then(()=>IM.mountBanner(document.getElementById('homeBanner')));</script>
   <script>
-  /* hero video: force play (muted autoplay) on browsers that need a nudge */
-  (function(){ var v=document.querySelector('.hero-vid'); if(v){ v.muted=true; var p=v.play(); if(p&&p.catch) p.catch(function(){}); } })();
+  /* hero video sound: autoplay must start muted, but we remember the visitor's
+     choice and try to bring sound back on their next visit. */
+  (function(){
+    var v=document.querySelector('.hero-vid'), btn=document.getElementById('heroSound'); if(!v) return;
+    var KEY='im_heroSound';
+    function pref(){ try{ return localStorage.getItem(KEY); }catch(_){ return null; } }
+    function label(){ if(btn) btn.textContent = v.muted ? '🔇 Tap for sound' : '🔊 Sound on'; }
+    function apply(on){ v.muted=!on; var p=v.play(); if(p&&p.catch) p.catch(function(){ v.muted=true; label(); }); label(); }
+    v.muted=true; var pp=v.play(); if(pp&&pp.catch) pp.catch(function(){});
+    if(pref()==='on') apply(true);   // returning visitor who wanted sound — try to unmute
+    label();
+    if(btn) btn.onclick=function(){ var turnOn=v.muted; try{ localStorage.setItem(KEY, turnOn?'on':'off'); }catch(_){ } apply(turnOn); };
+  })();
   /* how-to video: play only while visible to save bandwidth; tap to unmute */
   (function(){
     var v=document.getElementById('howVid'), btn=document.getElementById('unmute'); if(!v) return;
