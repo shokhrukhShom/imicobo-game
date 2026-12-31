@@ -166,6 +166,17 @@
   .phint{color:var(--dim);font-size:13.5px;margin-top:8px}
   .miclink{display:inline-block;margin-top:14px;color:var(--accent);font-size:13.5px;text-decoration:none}
   .miclink:hover{text-decoration:underline}
+  /* device-aware pairing: QR for big screens, "open on a big screen" for phones */
+  .pair-small{display:none}
+  @media(max-width:820px){ .pair-big{display:none} .pair-small{display:block} }
+  .bigurl{font-weight:900;font-size:27px;letter-spacing:.5px;text-align:center;margin:12px 0 12px;
+    background:linear-gradient(90deg,#22d3ee,#ec4899);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .urlbtns{display:flex;gap:10px;justify-content:center;margin-bottom:14px}
+  .ubtn{background:var(--panel2);border:1px solid var(--line);color:var(--ink,#e8eef5);border-radius:10px;padding:10px 15px;font-weight:700;font-size:13px;cursor:pointer}
+  .ubtn:hover{border-color:var(--accent)}
+  .smallsteps{color:var(--dim);font-size:13px;text-align:center;line-height:1.55;margin-bottom:12px}
+  .or2{color:var(--dim);font-size:11px;letter-spacing:2px;text-transform:uppercase;margin:4px 0 8px;text-align:center}
+  .btn-thisphone{display:block;text-align:center;background:linear-gradient(90deg,#22d3ee,#ec4899);color:#06121a;font-weight:800;border-radius:12px;padding:13px;text-decoration:none}
   .proster{display:flex;flex-direction:column;gap:8px;margin:14px 0 2px;text-align:left}
   .pmic{display:flex;align-items:center;gap:10px;background:var(--panel2);
     border:1px solid var(--line);border-radius:12px;padding:9px 11px}
@@ -326,13 +337,29 @@
 <!-- pairing modal -->
 <div class="modal" id="pair">
   <div class="sheet">
-    <h3>Add microphones</h3>
-    <p class="sub">Up to 6 phones can sing at once. Scan or type the code — the same code works for everyone.</p>
-    <div class="pqr" id="pairQR"></div>
-    <div class="pcode wait" id="pairCode">– – – –</div>
+    <!-- Big screen (Smart TV / PC / large tablet): scan to add a phone -->
+    <div class="pair-big">
+      <h3>Add microphones 🎤</h3>
+      <p class="sub">Scan with your phone's camera — up to 6 phones can sing at once, same code for everyone.</p>
+      <div class="pqr" id="pairQR"></div>
+      <div class="pcode wait" id="pairCode">– – – –</div>
+      <div class="phint" id="pairHint">Starting…</div>
+      <a class="miclink" id="pairMicLink" href="/mic.html" target="_blank" rel="noopener">🎤 Use this device as a mic</a>
+    </div>
+    <!-- Small screen (phone / small tablet): open on a big screen, then scan -->
+    <div class="pair-small">
+      <h3>📺 Best on a big screen</h3>
+      <p class="sub">Open <b>iMicobo</b> on your Smart TV or computer, then scan the QR shown there with this phone to sing.</p>
+      <div class="bigurl">imicobo.com</div>
+      <div class="urlbtns">
+        <button class="ubtn" id="ytCopyUrl" type="button">🔗 Copy link</button>
+        <button class="ubtn" id="ytShareUrl" type="button">↗ Share</button>
+      </div>
+      <div class="smallsteps">On your TV: open the <b>web browser</b> → go to <b>imicobo.com</b> → tap <b>YouTube Karaoke</b> → scan the QR with this phone.</div>
+      <div class="or2">no big screen right now?</div>
+      <a class="btn-thisphone" id="pairMicLinkSmall" href="/mic.html" target="_blank" rel="noopener">🎤 Use this phone as the mic</a>
+    </div>
     <div class="proster" id="pairRoster"></div>
-    <div class="phint" id="pairHint">Starting…</div>
-    <a class="miclink" id="pairMicLink" href="/mic.html" target="_blank" rel="noopener">🎤 Use this device as a mic</a>
     <button class="close" onclick="MIC.closeModal()">Done</button>
     <button class="danger" id="pairDisconnect" style="display:none" onclick="MIC.disconnectAll()">Disconnect everyone</button>
   </div>
@@ -718,6 +745,18 @@ $("#overlay").addEventListener("click", e=>{ if(e.target.id==="overlay") closePl
 $("#help").addEventListener("click", e=>{ if(e.target.id==="help") closeHelp(); });
 $("#pair").addEventListener("click", e=>{ if(e.target.id==="pair") MIC.closeModal(); });
 
+/* nudge pairing first — the phone-as-mic step is the "aha" that converts visitors */
+window.addEventListener("load", ()=>{
+  (function(){ const url=location.origin+"/youtube.html";
+    const flash=(b,t)=>{const o=b.textContent;b.textContent=t;setTimeout(()=>{b.textContent=o;},1500);};
+    const cp=document.getElementById("ytCopyUrl"), sh=document.getElementById("ytShareUrl");
+    if(cp) cp.onclick=async()=>{ try{ await navigator.clipboard.writeText(url); flash(cp,"✓ Copied"); }catch(_){} };
+    if(sh) sh.onclick=async()=>{ const d={title:"iMicobo YouTube Karaoke",text:"Sing karaoke free — open on your TV or computer, then scan the QR with your phone.",url};
+      if(navigator.share){ try{ await navigator.share(d); }catch(_){} } else { try{ await navigator.clipboard.writeText(url); flash(sh,"✓ Copied"); }catch(_){} } };
+  })();
+  setTimeout(()=>{ try{ MIC.pair(); }catch(_){} }, 500);
+});
+
 /* ============================================================= MIC RECEIVER
    Turns THIS screen into the receiver for the iMicobo iPhone mic. Ported from
    the standalone receiver — audio + effects + jitter-based quality — but the
@@ -888,7 +927,7 @@ const MIC = (() => {
       g('pairCode').textContent=myCode;
       g('pairCode').classList.remove('wait');
       try{ g('pairQR').innerHTML=QR.svg(`${location.origin}/mic.html?c=${myCode}&yt=1`,200); g('pairQR').classList.add('show'); }catch(_){}
-      try{ g('pairMicLink').href = '/mic.html?c=' + myCode + '&yt=1'; }catch(_){}
+      try{ g('pairMicLink').href = '/mic.html?c=' + myCode + '&yt=1'; const mls=g('pairMicLinkSmall'); if(mls) mls.href='/mic.html?c='+myCode+'&yt=1'; }catch(_){}
       renderRoster();
     }catch(e){ g('pairHint').textContent='Relay not reachable — is the server running?'; }
   }
@@ -922,7 +961,9 @@ const MIC = (() => {
     pc.ontrack=e=>attachMic(id,e.streams[0]);
     pc.onconnectionstatechange=()=>{ const st=pc.connectionState;
       dlog('mic',id,'connection:',st);
-      if(st==='connected'){ m.live=true; m.connectedAt=Date.now(); renderBar(); }
+      if(st==='connected'){ m.live=true; m.connectedAt=Date.now(); renderBar();
+        try{ const ph=g('pairHint'); if(ph){ ph.textContent='✓ Connected! You can sing now.'; ph.style.color='#4ade80'; } }catch(_){}
+        setTimeout(()=>{ try{ closeModal(); }catch(_){} }, 1000); }
       else if(st==='failed'){ reap(id,'connection failed'); } };
     pc.oniceconnectionstatechange=()=>dlog('mic',id,'ice:',pc.iceConnectionState);
     dlog('mic',id,'startMic — fetching offer');
